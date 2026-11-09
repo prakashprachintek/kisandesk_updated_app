@@ -1,10 +1,9 @@
 import 'package:carousel_slider/carousel_slider.dart';
 import 'package:easy_localization/easy_localization.dart';
-import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:mainproject1/views/fertilizers/fertilizer_offer_model.dart';
 import 'package:mainproject1/views/fertilizers/my_fertilizer_orders_screen.dart';
-import 'package:mainproject1/views/home/HomePage.dart';
+import 'package:mainproject1/src/shared/presentation/widgets/app_message_dialog.dart';
 import '../services/user_session.dart';
 import 'address_service.dart';
 import 'address_model.dart';
@@ -12,10 +11,9 @@ import 'manage_address_screen.dart';
 import 'cart_service.dart';
 import 'fertilizer_api_service.dart';
 import 'fertilizer_model.dart';
-import '../services/user_session.dart';
+import 'fertilizer_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'cart_screen.dart';
-import 'fertilizer_details_screen.dart';
 
 enum PaymentMethod { cod, online }
 
@@ -29,6 +27,7 @@ class AddressScreen extends StatefulWidget {
 
 class _AddressScreenState extends State<AddressScreen> {
   late Future<Cart> _cartFuture;
+  late Future<List<dynamic>> _summaryFuture;
   bool _isLoading = false;
   PaymentMethod _paymentMethod = PaymentMethod.cod;
   Address? _selectedAddress;
@@ -44,8 +43,18 @@ class _AddressScreenState extends State<AddressScreen> {
     _cartFuture = widget.isBuyNow
         ? CartService().getTempBuyNowCart()
         : CartService().getCart();
+    // Fetched once here rather than inline in build(), so re-rendering this
+    // screen (e.g. while _isLoading toggles during checkout) doesn't refetch
+    // the entire product catalog just to redraw the order summary.
+    _summaryFuture = Future.wait([
+      FertilizerApiService().fetchFertilizers(),
+      widget.isBuyNow
+          ? CartService().getTempBuyNowCart()
+          : CartService().getCart(),
+    ]);
     _initializeDefaultAddress();
-    _offersFuture = FertilizerApiService().fetchFertilizerOffers();
+    // Offers carousel is commented out (see build()) — no need to fetch it.
+    // _offersFuture = FertilizerApiService().fetchFertilizerOffers();
   }
 
   Future<void> _loadDiscount() async {
@@ -136,8 +145,10 @@ class _AddressScreenState extends State<AddressScreen> {
 
   Future<void> _placeOrder() async {
     if (_selectedAddress == null) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Please_select_a_delivery_address').tr()),
+      await showAppMessageDialog(
+        context,
+        message: 'Please_select_a_delivery_address'.tr(),
+        isError: true,
       );
       return;
     }
@@ -150,63 +161,26 @@ class _AddressScreenState extends State<AddressScreen> {
           : await CartService().getCart();
 
       if (cart.items.isEmpty) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Your_cart_is_empty').tr()),
+        await showAppMessageDialog(
+          context,
+          message: 'Your_cart_is_empty'.tr(),
+          isError: true,
         );
         return;
       }
 
       final userId = UserSession.userId;
       if (userId == null) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Please_login_again').tr()),
+        await showAppMessageDialog(
+          context,
+          message: 'Please_login_again'.tr(),
+          isError: true,
         );
         return;
       }
-// ────────────────────────────────────────────────
-      //          Add these print statements here
-      // ────────────────────────────────────────────────
 
-      print('╔═══════════════════════════════════════════════');
-      print('║          PLACE ORDER BUTTON PRESSED           ');
-      print('╠═══════════════════════════════════════════════');
-      print('║ User ID       : $userId');
-      print(
-          '║ Payment       : ${_paymentMethod == PaymentMethod.cod ? "COD" : "Online"}');
-      print('║ Total Amount  : ₹${cart.totalCartValue.toStringAsFixed(0)}');
-      print('║ Items count   : ${cart.items.length}');
-
-      // Print each product being sent
-      print('║ Products sending:');
-      for (var item in cart.items) {
-        print('║   • ${item.productId.padRight(12)}  qty: ${item.quantity}');
-      }
-
-      // The exact address string that will be sent
       final addressString =
           "$_fullDeliveryAddress\n${_selectedAddress!.fullName} | ${_selectedAddress!.phone}";
-      print('║ Address sending:');
-      print('║   $addressString');
-
-      // The exact payload that goes to the API
-      final payload = {
-        'userId': userId,
-        'products': cart.items
-            .map((item) => {
-                  'id': item.productId,
-                  'quantity': item.quantity.toString(),
-                })
-            .toList(),
-        'amount': cart.totalCartValue.toStringAsFixed(0),
-        'address': addressString,
-      };
-
-      print('║ ──────────────────────────────────────────────');
-      print('║ Payload that will be sent to bookFertilizerOrder:');
-      print(payload); // ← this is the most important one
-      print('╚═══════════════════════════════════════════════');
-
-      // ────────────────────────────────────────────────
 
       final discountAmount =
     (cart.totalCartValue * _discountPercent) / 100;
@@ -235,27 +209,31 @@ final finalAmount = cart.totalCartValue - discountAmount;
           await CartService().clearCart();
         }
 
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(
-              _paymentMethod == PaymentMethod.cod
-                  ? 'Order placed! Pay ₹${cart.totalCartValue.toStringAsFixed(0)} on delivery'
-                  : 'Order placed successfully!',
-            ),
-            backgroundColor: Colors.green,
-            duration: const Duration(seconds: 4),
-          ),
-        );
-
         final userId = UserSession.userId;
 
         if (userId == null || userId.isEmpty) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(content: Text("Please_login_again").tr()),
+          if (!mounted) return;
+          await showAppMessageDialog(
+            context,
+            message: "Please_login_again".tr(),
+            isError: true,
           );
           return;
         }
 
+        if (!mounted) return;
+        // Wait for the confirmation dialog to close before tearing down
+        // this screen's navigation stack — doing the stack-clearing
+        // navigation while a SnackBar animation was still in flight on
+        // this same Scaffold used to crash the app right after checkout.
+        await showAppMessageDialog(
+          context,
+          message: _paymentMethod == PaymentMethod.cod
+              ? 'Order placed! Pay ₹${cart.totalCartValue.toStringAsFixed(0)} on delivery'
+              : 'Order placed successfully!',
+        );
+
+        if (!mounted) return;
         Navigator.pushAndRemoveUntil(
           context,
           MaterialPageRoute(
@@ -266,21 +244,23 @@ final finalAmount = cart.totalCartValue - discountAmount;
           (route) => false,
         );
       } else {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(response['message'] ?? 'Order failed')),
+        await showAppMessageDialog(
+          context,
+          message: response['message'] ?? 'Order failed',
+          isError: true,
         );
       }
     } catch (e) {
-      print('Place Order Exception: $e');
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Error: $e')),
-      );
+      debugPrint('Place Order Exception: $e');
+      if (!mounted) return;
+      await showAppMessageDialog(context, message: 'Error: $e', isError: true);
     } finally {
       if (mounted) setState(() => _isLoading = false);
     }
   }
 
-  late Future<List<Offer>> _offersFuture;
+  // Was used by the (now commented-out) offers carousel.
+  // late Future<List<Offer>> _offersFuture;
 
   @override
   Widget build(BuildContext context) {
@@ -294,7 +274,7 @@ final finalAmount = cart.totalCartValue - discountAmount;
           'Delivery_&_Payment',
           style: TextStyle(fontWeight: FontWeight.bold),
         ).tr(),
-        backgroundColor: const Color.fromARGB(255, 29, 108, 92),
+        backgroundColor: kFertilizerBrandColor,
         foregroundColor: Colors.white,
         elevation: 0,
       ),
@@ -328,10 +308,11 @@ final finalAmount = totalAmount - discountAmount;
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      
                       // -------------------------
-                      // OFFERS CAROUSEL (your code as-is)
+                      // OFFERS CAROUSEL — commented out, banner removed from
+                      // the Delivery & Payment page per product request.
                       // -------------------------
+                      /*
                       SizedBox(
                         height: h * 0.13,
                         child: FutureBuilder<List<Offer>>(
@@ -442,6 +423,7 @@ final finalAmount = totalAmount - discountAmount;
                       ),
 
                       SizedBox(height: h * 0.02),
+                      */
 
                       // -------------------------
                       // ADDRESS CARD (same code, just spacing updated)
@@ -456,7 +438,6 @@ final finalAmount = totalAmount - discountAmount;
                         child: Padding(
                           padding: EdgeInsets.fromLTRB(
                               w * 0.04, w * 0.03, w * 0.04, w * 0.04),
-                          // padding: EdgeInsets.all(w * 0.04),
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
@@ -465,19 +446,16 @@ final finalAmount = totalAmount - discountAmount;
                                     MainAxisAlignment.spaceBetween,
                                 children: [
                                   Text(
-                                    'Delivery Address',
-                                    style: TextStyle(
-                                      fontSize: h * 0.024,
-                                      fontWeight: FontWeight.bold,
-                                    ),
+                                    'Delivery_Address'.tr(),
+                                    style: FertilizerTextStyles.sectionTitle,
                                   ),
                                   TextButton(
                                     onPressed: _openAddressManager,
                                     child: Text(
-                                      'Change',
-                                      style: TextStyle(
+                                      'Change'.tr(),
+                                      style: const TextStyle(
                                         color: Colors.green,
-                                        fontSize: h * 0.02,
+                                        fontSize: 15,
                                         fontWeight: FontWeight.bold,
                                       ),
                                     ),
@@ -529,7 +507,7 @@ final finalAmount = totalAmount - discountAmount;
                                     Expanded(
                                       child: Text(
                                         _fullDeliveryAddress,
-                                        style: TextStyle(fontSize: h * 0.018),
+                                        style: FertilizerTextStyles.body,
                                       ),
                                     ),
                                   ],
@@ -567,34 +545,14 @@ final finalAmount = totalAmount - discountAmount;
                               onChanged: (v) =>
                                   setState(() => _paymentMethod = v!),
                             ),
-                            /*
-                            const Divider(height: 1),
-                            RadioListTile<PaymentMethod>(
-                              title: const Text('Online Payment',
-                                  style: TextStyle(
-                                      fontSize: 17,
-                                      fontWeight: FontWeight.bold)),
-                              subtitle: const Text('UPI • Card • Netbanking'),
-                              secondary: const Icon(Icons.credit_card,
-                                  color: Colors.blue),
-                              value: PaymentMethod.online,
-                              groupValue: _paymentMethod,
-                              onChanged: (v) =>
-                                  setState(() => _paymentMethod = v!),
-                            ),*/
                           ],
                         ),
                       ),
                       const SizedBox(height: 20),
 
-                      // REPLACE THE OLD SUMMARY CARD WITH THIS ONE
+                      // Order summary card
                       FutureBuilder<List<dynamic>>(
-                        future: Future.wait([
-                          FertilizerApiService().fetchFertilizers(),
-                          widget.isBuyNow
-                              ? CartService().getTempBuyNowCart()
-                              : CartService().getCart(),
-                        ]),
+                        future: _summaryFuture,
                         builder: (context, snapshot) {
                           if (snapshot.connectionState ==
                               ConnectionState.waiting) {
@@ -690,24 +648,8 @@ final finalAmount = totalAmount - discountAmount;
                                     children: cart.items.map((item) {
                                       final fertilizer =
                                           fertilizerMap[item.productId] ??
-                                              Fertilizer(
-                                                id: '',
-                                                productName:
-                                                    'Product Not Found',
-                                                mrpPrice: '0',
-                                                sellPrice: '0',
-                                                productQuantity: '1',
-                                                productUnit: 'Unit',
-                                                productId: item.productId,
-                                                soldQuantity: '0',
-                                                availableQuantity: 0,
-                                                status: '',
-                                                images: [],
-                                                isDeleted: true,
-                                                createdAt: '',
-                                                createdBy: '',
-                                                category: '',
-                                              );
+                                              Fertilizer.notFound(
+                                                  item.productId);
 
                                       final unitPrice =
                                           item.totalValue / item.quantity;
@@ -719,13 +661,12 @@ final finalAmount = totalAmount - discountAmount;
                                           crossAxisAlignment:
                                               CrossAxisAlignment.start,
                                           children: [
-                                            // Optional Image
-                                            // if (fertilizer.images.isNotEmpty)
-                                            //   ClipRRect(
-                                            //     borderRadius: BorderRadius.circular(8),
-                                            //     child: Image.network(fertilizer.images[0].url, width: 50, height: 50, fit: BoxFit.cover),
-                                            //   ),
-                                            // const SizedBox(width: 12),
+                                            FertilizerProductImage(
+                                              images: fertilizer.images,
+                                              size: 50,
+                                              borderRadius: 8,
+                                            ),
+                                            const SizedBox(width: 12),
 
                                             Expanded(
                                               child: Column(
@@ -794,10 +735,9 @@ final finalAmount = totalAmount - discountAmount;
                                     mainAxisAlignment:
                                         MainAxisAlignment.spaceBetween,
                                     children: [
-                                      const Text('Total Payable',
-                                          style: TextStyle(
-                                              fontSize: 20,
-                                              fontWeight: FontWeight.bold)),
+                                      Text('Total_Payable'.tr(),
+                                          style: FertilizerTextStyles
+                                              .sectionTitle),
                                       Column(
   crossAxisAlignment: CrossAxisAlignment.end,
   children: [
@@ -855,7 +795,7 @@ final finalAmount = totalAmount - discountAmount;
                       ? null
                       : _placeOrder,
                   style: ElevatedButton.styleFrom(
-                    backgroundColor: const Color.fromARGB(255, 29, 108, 92),
+                    backgroundColor: kFertilizerBrandColor,
                     shape: RoundedRectangleBorder(
                       borderRadius: BorderRadius.circular(16),
                     ),
@@ -865,10 +805,10 @@ final finalAmount = totalAmount - discountAmount;
                       ? const CircularProgressIndicator(color: Colors.white)
                       : Text(
                           _paymentMethod == PaymentMethod.cod
-                              ? 'Place Order • Pay on Delivery'
-                              : 'Pay Now',
-                          style: TextStyle(
-                            fontSize: h * 0.022,
+                              ? 'Place_Order_•_Pay_on_Delivery'.tr()
+                              : 'Pay_Now'.tr(),
+                          style: const TextStyle(
+                            fontSize: 17,
                             fontWeight: FontWeight.bold,
                             color: Colors.white,
                           ),

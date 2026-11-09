@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:easy_localization/easy_localization.dart';
 import '../posts/AllPostsPage.dart';
 import '../posts/MyTransactionPage.dart';
 import '../posts/Mypost_Page.dart';
@@ -22,14 +23,14 @@ class TabbedPage extends StatelessWidget {
       length: 3, // posts, my posts, transactions
       child: Scaffold(
         appBar: AppBar(
-          title: Text('My Dashboard'),
+          title: Text('My_Dashboard'.tr()),
           backgroundColor: Color(0xFF00AD83),
           bottom: TabBar(
             indicatorColor: Colors.white,
             tabs: [
-              Tab(text: 'Post'),
-              Tab(text: 'My Posts'),
-              Tab(text: 'My Transactions'),
+              Tab(text: 'Post'.tr()),
+              Tab(text: 'My_Posts'.tr()),
+              Tab(text: 'My_Transactions'.tr()),
             ],
           ),
         ),

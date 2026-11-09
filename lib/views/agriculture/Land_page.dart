@@ -1,5 +1,6 @@
 import 'dart:convert';
 import 'package:flutter/material.dart';
+import 'package:easy_localization/easy_localization.dart';
 import 'package:http/http.dart' as http;
 import 'landdetailspage.dart';
 
@@ -109,7 +110,7 @@ class _LandPageState extends State<LandPage> {
             mainAxisSize: MainAxisSize.min,
             children: [
               Text(
-                'Filter',
+                'Filter'.tr(),
                 style: TextStyle(
                   fontWeight: FontWeight.bold,
                   fontSize: 18,
@@ -117,7 +118,7 @@ class _LandPageState extends State<LandPage> {
               ),
               SizedBox(height: 10),
               RadioListTile<String>(
-                title: Text('Price: Low to High'),
+                title: Text('Price_Low_to_High'.tr()),
                 value: 'Price: Low to High',
                 groupValue: selectedFilter,
                 onChanged: (value) {
@@ -126,7 +127,7 @@ class _LandPageState extends State<LandPage> {
                 },
               ),
               RadioListTile<String>(
-                title: Text('Price: High to Low'),
+                title: Text('Price_High_to_Low'.tr()),
                 value: 'Price: High to Low',
                 groupValue: selectedFilter,
                 onChanged: (value) {
@@ -153,7 +154,7 @@ class _LandPageState extends State<LandPage> {
             child: TextField(
               controller: searchController,
               decoration: InputDecoration(
-                hintText: "Search Land",
+                hintText: tr("Search_Land"),
                 hintStyle: TextStyle(color: Colors.white),
                 filled: true,
                 fillColor: Colors.white.withOpacity(0.3),
@@ -186,7 +187,7 @@ class _LandPageState extends State<LandPage> {
       body: isLoading
           ? Center(child: CircularProgressIndicator())
           : landItems.isEmpty
-          ? Center(child: Text('No land posts found.'))
+          ? Center(child: Text('No_land_posts_found'.tr()))
           : Padding(
         padding: const EdgeInsets.all(16.0),
         child: GridView.builder(

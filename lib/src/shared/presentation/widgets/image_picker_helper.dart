@@ -1,5 +1,6 @@
 import 'dart:io';
 import 'package:flutter/material.dart';
+import 'package:easy_localization/easy_localization.dart';
 import 'package:image_picker/image_picker.dart';
 
 class ImagePickerHelper {
@@ -19,7 +20,7 @@ class ImagePickerHelper {
             children: [
               ListTile(
                 leading: const Icon(Icons.camera_alt),
-                title: const Text('Take Photo'),
+                title: const Text('Take_Photo').tr(),
                 onTap: () async {
                   final XFile? picked =
                   await _picker.pickImage(source: ImageSource.camera);
@@ -29,7 +30,7 @@ class ImagePickerHelper {
               ),
               ListTile(
                 leading: const Icon(Icons.photo_library),
-                title: const Text('Choose from Gallery'),
+                title: const Text('Choose_from_Gallery').tr(),
                 onTap: () async {
                   final XFile? picked =
                   await _picker.pickImage(source: ImageSource.gallery);
@@ -39,7 +40,7 @@ class ImagePickerHelper {
               ),
               ListTile(
                 leading: const Icon(Icons.close),
-                title: const Text('Cancel'),
+                title: const Text('Cancel').tr(),
                 onTap: () => Navigator.pop(context),
               ),
             ],

@@ -1,10 +1,12 @@
 import 'package:flutter/material.dart';
+import 'package:easy_localization/easy_localization.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'package:http/http.dart' as http;
 import 'dart:convert';
 
 import '../services/api_config.dart';
 import '../services/user_session.dart';
+import '../../src/shared/presentation/widgets/app_message_dialog.dart';
 
 class TransactionDetailPage extends StatefulWidget {
   final Map<String, String> transaction;
@@ -64,9 +66,8 @@ class _TransactionDetailPageState extends State<TransactionDetailPage> {
         SnackBar(content: Text(responseData['message'])),
       );
     } catch (e) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Request failed: $e')),
-      );
+      showAppMessageDialog(context,
+          message: "${tr('Request_failed')}: $e", isError: true);
     } finally {
       setState(() => _isLoading = false);
     }

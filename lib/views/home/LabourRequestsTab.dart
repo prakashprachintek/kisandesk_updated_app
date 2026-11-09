@@ -5,6 +5,7 @@ import 'package:intl/intl.dart';
 
 // Ensure this file exists and has your updated "Add Me As Labour" functionality.
 import '../other/AddMeAsLabour_page.dart';
+import '../../src/shared/presentation/widgets/app_message_dialog.dart';
 
 class LabourRequestPage extends StatefulWidget {
   final Map<String, dynamic> userData;
@@ -71,9 +72,8 @@ class _LabourRequestPageState extends State<LabourRequestPage>
       );
       _resetForm();
     } catch (e) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text("Failed to submit request: $e".tr())),
-      );
+      showAppMessageDialog(context,
+          message: "${tr('Failed_to_submit_request')}: $e", isError: true);
     }
   }
 
@@ -102,9 +102,7 @@ class _LabourRequestPageState extends State<LabourRequestPage>
   }
 
   void _showError(String msg) {
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text(msg)),
-    );
+    showAppMessageDialog(context, message: msg, isError: true);
   }
 
   void _resetForm() {

@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:easy_localization/easy_localization.dart';
 import 'package:http/http.dart' as http;
 import 'dart:convert';
 import 'notification_page.dart';
@@ -211,14 +212,14 @@ class _AllNotificationPageState extends State<AllNotificationPage> {
 
     if (_error != null) {
       return Scaffold(
-        appBar: AppBar(title: const Text("Notifications")),
+        appBar: AppBar(title: const Text("Notifications").tr()),
         body: Center(child: Text(_error!)),
       );
     }
 
     return Scaffold(
       appBar: AppBar(
-        title: const Text("Notifications"),
+        title: const Text("Notifications").tr(),
         actions: [
           IconButton(
             onPressed: _fetchNotifications,
@@ -227,7 +228,7 @@ class _AllNotificationPageState extends State<AllNotificationPage> {
         ],
       ),
       body: _notifications.isEmpty
-          ? const Center(child: Text("No Notifications"))
+          ? Center(child: const Text("No_Notifications_yet").tr())
           : ListView.builder(
               itemCount: _notifications.length,
               itemBuilder: (_, i) => _tile(_notifications[i]),

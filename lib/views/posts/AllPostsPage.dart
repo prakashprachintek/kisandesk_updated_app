@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:easy_localization/easy_localization.dart';
 import 'package:firebase_database/firebase_database.dart';
 import 'PostCard.dart';
 import 'PostDetailsPage.dart';
@@ -10,7 +11,7 @@ class AllPostsPage extends StatelessWidget {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
-        title: Text("Market Posts"),
+        title: Text("Market_Posts").tr(),
       ),
       body: StreamBuilder(
         stream: postsRef.onValue,
@@ -21,7 +22,7 @@ class AllPostsPage extends StatelessWidget {
           // Get data from snapshot
           Map<dynamic, dynamic>? data = snapshot.data!.snapshot.value as Map?;
           if (data == null) {
-            return Center(child: Text("No posts found."));
+            return Center(child: Text("No_posts_found").tr());
           }
           // Convert data into a list of posts
           List<Map<String, dynamic>> posts = data.values

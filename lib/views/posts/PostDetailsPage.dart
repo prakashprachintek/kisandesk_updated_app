@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:easy_localization/easy_localization.dart';
 import 'dart:convert';
 import 'package:intl/intl.dart';
 
@@ -12,34 +13,34 @@ class PostDetailsPage extends StatelessWidget {
     // Mapping of category to field labels.
     final Map<String, Map<String, String>> fieldLabelsByCategory = {
       'cattle': {
-        'cropName': 'Cattle Name',
-        'description': 'Cattle Description',
-        'price': 'Price',
-        'quantity': 'Number of Cattle',
+        'cropName': 'Cattle_Name'.tr(),
+        'description': 'Cattle_Description'.tr(),
+        'price': 'Price'.tr(),
+        'quantity': 'Number_of_Cattle'.tr(),
       },
       'crop': {
-        'cropName': 'Crop Name',
-        'description': 'Crop Description',
-        'price': 'Price',
-        'quantity': 'Quantity (kg)',
+        'cropName': 'Crop_Name'.tr(),
+        'description': 'Crop_Description'.tr(),
+        'price': 'Price'.tr(),
+        'quantity': 'Quantity_kg'.tr(),
       },
       'land': {
-        'cropName': 'Land Name',
-        'description': 'Land Description',
-        'price': 'Price per Acre',
-        'quantity': 'Total Area (Acres)',
+        'cropName': 'Land_Name'.tr(),
+        'description': 'Land_Description'.tr(),
+        'price': 'Price_per_Acre'.tr(),
+        'quantity': 'Total_Area_Acres'.tr(),
       },
       'labour': {
-        'cropName': 'Job Role',
-        'description': 'Job Description',
-        'price': 'Wages per Day',
-        'quantity': 'Workers Needed',
+        'cropName': 'Job_Role'.tr(),
+        'description': 'Job_Description'.tr(),
+        'price': 'Wages_per_Day'.tr(),
+        'quantity': 'Workers_Needed'.tr(),
       },
       'machinery': {
-        'cropName': 'Machine Name',
-        'description': 'Machine Description',
-        'price': 'Price',
-        'quantity': 'Quantity Available',
+        'cropName': 'Machine_Name'.tr(),
+        'description': 'Machine_Description'.tr(),
+        'price': 'Price'.tr(),
+        'quantity': 'Quantity_Available'.tr(),
       },
     };
 
@@ -47,10 +48,10 @@ class PostDetailsPage extends StatelessWidget {
     String category = post["category"]?.toString().toLowerCase() ?? "default";
     Map<String, String> labels = fieldLabelsByCategory[category] ??
         {
-          'cropName': 'Title',
-          'description': 'Description',
-          'price': 'Price',
-          'quantity': 'Quantity',
+          'cropName': 'Title'.tr(),
+          'description': 'Description'.tr(),
+          'price': 'Price'.tr(),
+          'quantity': 'Quantity'.tr(),
         };
 
     // Decode the Base64 image using the correct key "base64Image"
@@ -67,14 +68,14 @@ class PostDetailsPage extends StatelessWidget {
         imageWidget = Container(
           height: 250,
           color: Colors.grey[300],
-          child: Center(child: Text("Image Error")),
+          child: Center(child: Text("Image_Error").tr()),
         );
       }
     } else {
       imageWidget = Container(
         height: 250,
         color: Colors.grey[300],
-        child: Center(child: Text("No Image")),
+        child: Center(child: Text("No_Image").tr()),
       );
     }
 
@@ -155,11 +156,11 @@ class PostDetailsPage extends StatelessWidget {
         onPressed: () {
           // TODO: Implement inquiry functionality (e.g., open a contact form)
           ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(content: Text("Inquiry feature coming soon.")),
+            SnackBar(content: Text(tr("Inquiry_feature_coming_soon"))),
           );
         },
         child: Text(
-          "Inquire",
+          "Inquire".tr(),
           style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: Colors.white),
         ),
       ),

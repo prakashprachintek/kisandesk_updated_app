@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
+import 'package:easy_localization/easy_localization.dart';
 import 'dart:convert';
 import 'package:http/http.dart' as http;
+import '../../src/shared/presentation/widgets/app_message_dialog.dart';
 
 class AddMeAsLabourPage extends StatefulWidget {
   final Map<String, dynamic> userData;
@@ -47,24 +49,22 @@ class _AddMeAsLabourPageState extends State<AddMeAsLabourPage> {
         if (responseData['status'] == 'success') {
           // Optionally show success message and handle the response
           ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(content: Text('You have been marked as a labourer successfully!')),
+            SnackBar(content: Text(tr('You_have_been_marked_as_a_labourer_successfully'))),
           );
         } else {
-          ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(content: Text('Failed to mark as labourer.')),
-          );
+          showAppMessageDialog(context,
+              message: tr('Failed_to_mark_as_labourer'), isError: true);
         }
       } else {
         // Handle error response
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Error: ${response.statusCode}')),
-        );
+        showAppMessageDialog(context,
+            message: "${tr('Error')}: ${response.statusCode}",
+            isError: true);
       }
     } catch (error) {
       // Handle any error
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('An error occurred: $error')),
-      );
+      showAppMessageDialog(context,
+          message: "${tr('An_error_occurred')}: $error", isError: true);
     }
   }
 
@@ -78,7 +78,7 @@ class _AddMeAsLabourPageState extends State<AddMeAsLabourPage> {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Text(
-                'Select Your Skill:',
+                'Select_Your_Skill'.tr(),
                 style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16),
               ),
               DropdownButtonFormField<String>(
@@ -102,7 +102,7 @@ class _AddMeAsLabourPageState extends State<AddMeAsLabourPage> {
               ),
               SizedBox(height: 16),
               Text(
-                'Select Work Mode:',
+                'Select_Work_Mode'.tr(),
                 style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16),
               ),
               DropdownButtonFormField<String>(
@@ -128,7 +128,7 @@ class _AddMeAsLabourPageState extends State<AddMeAsLabourPage> {
               TextField(
                 controller: _descriptionController,
                 decoration: InputDecoration(
-                  labelText: 'Work Description',
+                  labelText: 'Work_Description'.tr(),
                   border: OutlineInputBorder(),
                   filled: true,
                   fillColor: Colors.green.shade50,

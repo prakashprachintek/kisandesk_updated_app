@@ -10,16 +10,24 @@ import 'dart:convert';
 import '../services/user_session.dart';
 import '../services/api_config.dart';
 import '../home/HomePage.dart';
+import '../../src/shared/presentation/widgets/role_switch.dart';
 import '../widgets/GradientAuthButton.dart';
+import '../../src/shared/presentation/widgets/app_message_dialog.dart';
 import 'package:pin_code_fields/pin_code_fields.dart';
 import 'package:sms_autofill/sms_autofill.dart'; // For autofill
 
 class OTPVerificationScreen extends StatefulWidget {
   final String phoneNumber;
 
+  /// Role chosen during signup (Farmer/Partner radio) — only set for a
+  /// brand-new registration. Null for an existing-user login, where the
+  /// role should be whatever it already was (defaults to Farmer).
+  final String? initialRole;
+
   const OTPVerificationScreen({
     Key? key,
     required this.phoneNumber,
+    this.initialRole,
   }) : super(key: key);
 
   @override
@@ -127,16 +135,13 @@ class _OTPVerificationScreenState extends State<OTPVerificationScreen>
         // Restart listening for new OTP
         await SmsAutoFill().listenForCode();
       } else {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(data["message"] ?? tr("Failed_to_resend_OTP")),
-          ),
-        );
+        showAppMessageDialog(context,
+            message: data["message"] ?? tr("Failed_to_resend_OTP"),
+            isError: true);
       }
     } catch (e) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(tr("Network_error._Try_again."))),
-      );
+      showAppMessageDialog(context,
+          message: tr("Network_error._Try_again."), isError: true);
     } finally {
       setState(() => isResendLoading = false);
     }
@@ -174,10 +179,18 @@ class _OTPVerificationScreenState extends State<OTPVerificationScreen>
 
       if (response.statusCode == 200) {
         if (data["status"] == "success") {
-          UserSession.setUser(data["result"]);
+          await UserSession.setUser(data["result"]);
+          if (widget.initialRole != null) {
+            await UserSession.setRole(widget.initialRole!);
+          }
+          if (!mounted) return;
           Navigator.pushAndRemoveUntil(
             context,
-            MaterialPageRoute(builder: (_) => HomePage()),
+            MaterialPageRoute(
+              builder: (_) => UserSession.isPartnerMode
+                  ? resolvePartnerDestination()
+                  : HomePage(),
+            ),
             (Route<dynamic> route) => false,
           );
         } else if (data["status"] == "failed") {
@@ -235,8 +248,7 @@ class _OTPVerificationScreenState extends State<OTPVerificationScreen>
                     crossAxisAlignment: CrossAxisAlignment.center,
                     children: [
                       const SizedBox(height: 16),
-                      Lottie.asset(
-                        "assets/animations/lock.json",
+                      Lottie.asset("assets/animations/lock.json",
                           width: 180, height: 180),
                       const SizedBox(height: 20),
                       Text(
@@ -278,7 +290,8 @@ class _OTPVerificationScreenState extends State<OTPVerificationScreen>
                         animationType: AnimationType.scale,
                         cursorColor: Colors.green.shade800,
                         onChanged: (value) {
-                          print("onChanged: value=$value, length=${value.length}");
+                          print(
+                              "onChanged: value=$value, length=${value.length}");
                           setState(() {
                             isOtpValid = value.trim().length == 4 &&
                                 RegExp(r'^\d{4}$').hasMatch(value.trim());
@@ -286,7 +299,7 @@ class _OTPVerificationScreenState extends State<OTPVerificationScreen>
                               errorMessage = null;
                             }
                           });
-                          if(isOtpValid){
+                          if (isOtpValid) {
                             verifyOTP();
                           }
                         },
@@ -329,8 +342,7 @@ class _OTPVerificationScreenState extends State<OTPVerificationScreen>
                                 Navigator.push(
                                   context,
                                   MaterialPageRoute(
-                                    builder: (context) =>
-                                        LoginScreen(),
+                                    builder: (context) => LoginScreen(),
                                   ),
                                 );
                               },
@@ -345,7 +357,8 @@ class _OTPVerificationScreenState extends State<OTPVerificationScreen>
                             ),
                             resendEnabled
                                 ? TextButton(
-                                    onPressed: isResendLoading ? null : resendOTP,
+                                    onPressed:
+                                        isResendLoading ? null : resendOTP,
                                     child: Text(
                                       isResendLoading
                                           ? tr("Resending...")

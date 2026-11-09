@@ -4,8 +4,7 @@ import 'package:flutter/material.dart';
 import 'address_model.dart';
 import 'address_service.dart';
 import 'add_address_screen.dart';
-import 'cart_screen.dart';
-import 'fertilizer_details_screen.dart';
+import 'fertilizer_ui.dart';
 
 class ManageAddressesScreen extends StatefulWidget{
   const ManageAddressesScreen({Key? key}) : super(key: key);
@@ -34,7 +33,7 @@ class _ManageAddressesScreenState extends State<ManageAddressesScreen> {
     return Scaffold(
       appBar: AppBar(
         title: const Text('My_Addresses', style: TextStyle(fontWeight: FontWeight.bold)).tr(),
-        backgroundColor: const Color.fromARGB(255, 29, 108, 92),
+        backgroundColor: kFertilizerBrandColor,
         foregroundColor: Colors.white,
       ),
       body: FutureBuilder<List<Address>>(
@@ -57,10 +56,17 @@ class _ManageAddressesScreenState extends State<ManageAddressesScreen> {
                         itemBuilder: (ctx, i) {
                           final addr = addresses[i];
                           return Card(
+                            elevation: 3,
+                            margin: const EdgeInsets.only(bottom: 10),
+                            shape: RoundedRectangleBorder(
+                                borderRadius:
+                                    BorderRadius.circular(kFertilizerCardRadius)),
                             child: ListTile(
+                              contentPadding: const EdgeInsets.symmetric(
+                                  horizontal: 16, vertical: 8),
                               leading: addr.isDefault ? const Icon(Icons.star, color: Colors.amber) : null,
-                              title: Text(addr.fullName, style: const TextStyle(fontWeight: FontWeight.bold)),
-                              subtitle: Text(addr.fullAddress, maxLines: 2),
+                              title: Text(addr.fullName, style: FertilizerTextStyles.cardTitle),
+                              subtitle: Text(addr.fullAddress, maxLines: 2, style: FertilizerTextStyles.body),
                               trailing: Row(
                                 mainAxisSize: MainAxisSize.min,
                                 children: [
@@ -124,7 +130,7 @@ class _ManageAddressesScreenState extends State<ManageAddressesScreen> {
                     icon: const Icon(Icons.add),
                     label: Text(addresses.length >= 5 ? 'Maximum_5_addresses_allowed'.tr() : 'Add_New_Address'.tr()),
                     style: ElevatedButton.styleFrom(
-                      backgroundColor: const Color.fromARGB(255, 29, 108, 92),
+                      backgroundColor: kFertilizerBrandColor,
                       padding: const EdgeInsets.symmetric(vertical: 16),
                     ),
                   ),

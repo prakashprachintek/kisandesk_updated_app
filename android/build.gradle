@@ -1,16 +1,14 @@
 buildscript {
-    ext.kotlin_version = "2.1.0" // Keep this as it is
+    ext.kotlin_version = "2.3.0"  // <-- YOU ADDED THIS CORRECT
     repositories {
         google()
         mavenCentral()
     }
     dependencies {
-        classpath 'com.android.tools.build:gradle:8.1.0' // Downgrade to 7.3.1 (Stable)
-        classpath "org.jetbrains.kotlin:kotlin-gradle-plugin:2.1.0" //$kotlin_version
-        classpath 'com.google.gms:google-services:4.3.15' // Update to latest
+        classpath 'com.android.tools.build:gradle:8.9.1'
+        classpath "org.jetbrains.kotlin:kotlin-gradle-plugin:2.3.0" // <-- AND THIS
+        classpath 'com.google.gms:google-services:4.4.2'
         classpath 'com.google.firebase:firebase-crashlytics-gradle:3.0.2'
-
-
     }
 }
 
@@ -18,7 +16,6 @@ allprojects {
     repositories {
         google()
         mavenCentral()
-
         maven {
             url "https://phonepe.mycloudrepo.io/public/repositories/phonepe-intentsdk-android"
         }
@@ -28,4 +25,12 @@ allprojects {
 rootProject.buildDir = '../build'
 subprojects {
     project.buildDir = "${rootProject.buildDir}/${project.name}"
+}
+
+subprojects {
+    project.evaluationDependsOn(':app')
+}
+
+tasks.register("clean", Delete) {
+    delete rootProject.buildDir
 }

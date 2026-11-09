@@ -9,6 +9,8 @@ import 'package:mainproject1/views/services/image_caching.dart';
 
 import '../services/api_config.dart';
 import '../services/user_session.dart';
+import '../../src/shared/presentation/widgets/app_message_dialog.dart';
+import '../../src/shared/presentation/widgets/blank_avatar.dart';
 
 class PersonalDetailsScreen extends StatefulWidget {
   @override
@@ -112,25 +114,13 @@ class _PersonalDetailsScreenState extends State<PersonalDetailsScreen> {
     return _fallback();
   }
 
-  Widget _fallback() => Image.asset(
-        'assets/farmer.png',
-        fit: BoxFit.cover,
-        width: 150,
-        height: 150,
-      );
+  Widget _fallback() => const BlankAvatar(width: 150, height: 150);
 
   // -----------------------------------------------------------------
   // Show SnackBar (Success / Error)
   // -----------------------------------------------------------------
   void _showSnackBar(String message, {bool isSuccess = true}) {
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text(message),
-        backgroundColor: isSuccess ? Colors.green : Colors.red,
-        duration: isSuccess ? Duration(seconds: 2) : Duration(seconds: 4),
-        behavior: SnackBarBehavior.floating,
-      ),
-    );
+    showAppMessageDialog(context, message: message, isError: !isSuccess);
   }
 
   // -----------------------------------------------------------------
@@ -200,7 +190,7 @@ class _PersonalDetailsScreenState extends State<PersonalDetailsScreen> {
                               // Handle upload result
                               if (result != null) {
                                 if (result['success'] == true) {
-                                  _showSnackBar("Success", isSuccess: true);
+                                  _showSnackBar(tr("Success"), isSuccess: true);
                                   _fetchProfilePic(); // Refresh image
                                 } else {
                                   final msg =
@@ -282,13 +272,6 @@ class _PersonalDetailsScreenState extends State<PersonalDetailsScreen> {
                           _buildInfoItem(
                               "Number".tr(), UserSession.user?['phone']),
                           const SizedBox(height: 15),
-                          _buildInfoItem("DOB".tr(), UserSession.user?['dob']),
-                          const SizedBox(height: 15),
-                          _buildInfoItem("Registered_as_labour".tr(), UserSession.user?['is_labour'] == true ? "Yes".tr() : "No".tr()),
-                          const SizedBox(height: 15),
-                          _buildInfoItem(
-                              "Gender".tr(), UserSession.user?['gender']),
-                          const SizedBox(height: 15),
                           _buildInfoItem(
                               "Taluq".tr(), UserSession.user?['taluka']),
                           const SizedBox(height: 15),
@@ -303,9 +286,6 @@ class _PersonalDetailsScreenState extends State<PersonalDetailsScreen> {
                           const SizedBox(height: 15),
                           _buildInfoItem(
                               "pincode".tr(), UserSession.user?['pincode']),
-                          const SizedBox(height: 15),
-                          _buildInfoItem(
-                              "Address".tr(), UserSession.user?['address']),
                         ],
                       ),
                     ),

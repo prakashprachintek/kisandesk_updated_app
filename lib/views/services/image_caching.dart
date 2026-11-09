@@ -6,6 +6,8 @@ class CachedImageWidget extends StatelessWidget {
   final double width;
   final double height;
   final BoxFit fit;
+  final int? memCacheWidth;
+  final int? memCacheHeight;
 
   const CachedImageWidget({
     super.key,
@@ -13,6 +15,8 @@ class CachedImageWidget extends StatelessWidget {
     this.width = 100,
     this.height = 120,
     this.fit = BoxFit.fill,
+    this.memCacheWidth,
+    this.memCacheHeight,
   });
 
   @override
@@ -22,7 +26,11 @@ class CachedImageWidget extends StatelessWidget {
       width: width,
       height: height,
       fit: fit,
- 
+      // Decode network images at their display resolution instead of full
+      // size, so list/grid thumbnails don't pay for a full-resolution decode.
+      memCacheWidth: memCacheWidth,
+      memCacheHeight: memCacheHeight,
+
       placeholder: (context, url) => Container(
         width: width,
         height: height,

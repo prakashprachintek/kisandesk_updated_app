@@ -7,6 +7,7 @@ import 'package:mainproject1/views/laborers/Labour_orders.dart';
 import 'dart:convert';
 import '../services/user_session.dart';
 import '../services/api_config.dart';
+import '../../src/shared/presentation/widgets/app_message_dialog.dart';
 
 class LabourrequestNew extends StatefulWidget {
   const LabourrequestNew({Key? key}) : super(key: key);
@@ -40,9 +41,9 @@ class _LabourRequestPageState extends State<LabourrequestNew> {
     bool isValid = _formKey.currentState!.validate();
     if (!(_isMaleSelected || _isFemaleSelected)) {
       isValid = false;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(tr("Please_select_at_least_one_labour_type"))),
-      );
+      showAppMessageDialog(context,
+          message: tr("Please_select_at_least_one_labour_type"),
+          isError: true);
     }
     if (_fromDate == null) {
       isValid = false;
@@ -80,16 +81,14 @@ class _LabourRequestPageState extends State<LabourrequestNew> {
         _showSuccessDialogAndRedirect();
         _resetForm();
       } else {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(tr("Server_error,_please_try_again_later")),
-          ),
-        );
+        showAppMessageDialog(context,
+            isError: true,
+            message: tr("Server_error,_please_try_again_later"));
       }
     } catch (e) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(tr("Network_error,_please_check_your_connection"))),
-      );
+      showAppMessageDialog(context,
+          isError: true,
+          message: tr("Network_error,_please_check_your_connection"));
     }
   }
 

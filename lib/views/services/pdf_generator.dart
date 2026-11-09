@@ -6,8 +6,10 @@ import 'package:path_provider/path_provider.dart';
 import 'package:pdf/pdf.dart';
 import 'package:pdf/widgets.dart' as pw;
 import 'package:open_file/open_file.dart';
+import 'package:easy_localization/easy_localization.dart';
 
 import '../fertilizers/fertilizer_model.dart' show RichFertilizerOrder;
+import '../../src/shared/presentation/widgets/app_message_dialog.dart';
 
 Future<void> generateAndSaveInvoice(
     BuildContext context, RichFertilizerOrder order) async {
@@ -211,9 +213,11 @@ Future<void> generateAndSaveInvoice(
     await OpenFile.open(file.path);
   } catch (e) {
     if (context.mounted) Navigator.pop(context);
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text('Failed to generate invoice: $e')),
-    );
+    if (context.mounted) {
+      showAppMessageDialog(context,
+          message: "${tr('Failed_to_generate_invoice')}: $e",
+          isError: true);
+    }
   }
 }
 

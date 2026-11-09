@@ -1,0 +1,76 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 260">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#F1F8E9"/>
+      <stop offset="1" stop-color="#C8E6C9"/>
+    </linearGradient>
+  </defs>
+  <rect width="400" height="260" fill="url(#bg)"/>
+  <rect y="222" width="400" height="38" fill="#A5D6A7"/>
+
+  <!-- Open khata (credit ledger) -->
+  <path d="M74 214 L74 76 Q140 66 200 82 Q260 66 326 76 L326 214 Q260 204 200 220 Q140 204 74 214 Z" fill="#1B5E20"/>
+  <path d="M84 204 L84 70 Q144 62 196 78 L196 210 Q144 196 84 204 Z" fill="#FFFDF5"/>
+  <path d="M204 78 Q256 62 316 70 L316 204 Q256 196 204 210 Z" fill="#FFFFFF"/>
+  <rect x="196" y="78" width="8" height="134" fill="#E0E0E0"/>
+
+  <!-- Left page: farmer name rows -->
+  <circle cx="110" cy="98" r="11" fill="#A5D6A7"/>
+  <circle cx="110" cy="94" r="4" fill="#2E7D32"/>
+  <path d="M102 104 Q110 96 118 104" fill="#2E7D32"/>
+  <rect x="128" y="92" width="52" height="5" rx="2.5" fill="#90A4AE"/>
+  <rect x="128" y="102" width="34" height="4" rx="2" fill="#CFD8DC"/>
+  <rect x="98" y="124" width="84" height="3" rx="1.5" fill="#E0E0E0"/>
+  <rect x="98" y="138" width="84" height="3" rx="1.5" fill="#E0E0E0"/>
+  <rect x="98" y="152" width="84" height="3" rx="1.5" fill="#E0E0E0"/>
+  <rect x="98" y="166" width="84" height="3" rx="1.5" fill="#E0E0E0"/>
+  <rect x="98" y="180" width="60" height="3" rx="1.5" fill="#E0E0E0"/>
+
+  <!-- Right page: dues with rupee amounts -->
+  <g fill="none" stroke="#2E7D32" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M216 92 H226 M216 97 H226 M216 92 H219 Q224 92 224 97 Q224 102 218 102 L225 108"/>
+    <path d="M216 120 H226 M216 125 H226 M216 120 H219 Q224 120 224 125 Q224 130 218 130 L225 136"/>
+  </g>
+  <rect x="234" y="96" width="44" height="6" rx="3" fill="#90A4AE"/>
+  <path d="M286 92 L291 98 L300 86" fill="none" stroke="#2E7D32" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"/>
+  <rect x="234" y="124" width="36" height="6" rx="3" fill="#90A4AE"/>
+  <path d="M286 120 L291 126 L300 114" fill="none" stroke="#2E7D32" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"/>
+  <g fill="none" stroke="#E65100" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M216 148 H226 M216 153 H226 M216 148 H219 Q224 148 224 153 Q224 158 218 158 L225 164"/>
+  </g>
+  <rect x="234" y="152" width="48" height="6" rx="3" fill="#FF8A65"/>
+  <circle cx="294" cy="154" r="7" fill="none" stroke="#E65100" stroke-width="3"/>
+  <rect x="216" y="178" width="84" height="3" rx="1.5" fill="#E0E0E0"/>
+
+  <!-- Pen -->
+  <g transform="rotate(-35 300 186)">
+    <rect x="262" y="180" width="64" height="11" rx="3" fill="#F9A825"/>
+    <path d="M326 180 L340 185.5 L326 191 Z" fill="#FFE0B2"/>
+    <rect x="262" y="180" width="10" height="11" rx="2" fill="#E65100"/>
+  </g>
+
+  <!-- Calendar with due date -->
+  <rect x="318" y="20" width="70" height="66" rx="8" fill="#FFFFFF" stroke="#CFD8DC" stroke-width="2"/>
+  <path d="M318 40 L318 28 Q318 20 326 20 L380 20 Q388 20 388 28 L388 40 Z" fill="#2E7D32"/>
+  <rect x="334" y="14" width="6" height="14" rx="3" fill="#455A64"/>
+  <rect x="366" y="14" width="6" height="14" rx="3" fill="#455A64"/>
+  <rect x="328" y="48" width="10" height="8" rx="2" fill="#CFD8DC"/>
+  <rect x="342" y="48" width="10" height="8" rx="2" fill="#CFD8DC"/>
+  <rect x="356" y="48" width="10" height="8" rx="2" fill="#CFD8DC"/>
+  <rect x="370" y="48" width="10" height="8" rx="2" fill="#CFD8DC"/>
+  <rect x="328" y="62" width="10" height="8" rx="2" fill="#CFD8DC"/>
+  <rect x="342" y="62" width="10" height="8" rx="2" fill="#CFD8DC"/>
+  <rect x="356" y="62" width="10" height="8" rx="2" fill="#FF7043"/>
+  <rect x="370" y="62" width="10" height="8" rx="2" fill="#CFD8DC"/>
+  <circle cx="361" cy="66" r="9" fill="none" stroke="#E65100" stroke-width="2.5"/>
+
+  <!-- Coin stack -->
+  <ellipse cx="40" cy="214" rx="26" ry="8" fill="#F9A825"/>
+  <rect x="14" y="202" width="52" height="12" fill="#F9A825"/>
+  <ellipse cx="40" cy="202" rx="26" ry="8" fill="#FFCA28"/>
+  <rect x="14" y="190" width="52" height="12" fill="#F9A825"/>
+  <ellipse cx="40" cy="190" rx="26" ry="8" fill="#FFD54F"/>
+  <g transform="translate(34 184)" fill="none" stroke="#E65100" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M0 0 H10 M0 4 H10 M0 0 H3 Q8 0 8 4 Q8 8 2 8"/>
+  </g>
+</svg>

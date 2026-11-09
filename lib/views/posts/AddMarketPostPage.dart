@@ -1,8 +1,10 @@
 import 'package:flutter/material.dart';
+import 'package:easy_localization/easy_localization.dart';
 import 'package:http/http.dart' as http;
 import 'dart:convert';
 
 import '../services/api_config.dart';
+import '../../src/shared/presentation/widgets/app_message_dialog.dart';
 
 class AddMarketPostPage extends StatefulWidget {
   @override
@@ -38,16 +40,18 @@ class _AddMarketPostPageState extends State<AddMarketPostPage> {
         );
 
         if (response.statusCode == 200) {
-          ScaffoldMessenger.of(context).showSnackBar(
-              SnackBar(content: Text("Post added successfully!")));
-          Navigator.pop(context); 
-          ScaffoldMessenger.of(context).showSnackBar(
-              SnackBar(content: Text("Error adding post: ${response.body}")));
+          await showAppMessageDialog(context,
+              message: tr("Post_added_successfully"));
+          if (mounted) Navigator.pop(context);
+        } else {
+          await showAppMessageDialog(context,
+              message: "${tr('Error_adding_post')}: ${response.body}",
+              isError: true);
         }
       } catch (error) {
         // Handle network or other errors
-        ScaffoldMessenger.of(context)
-            .showSnackBar(SnackBar(content: Text("Network error: $error")));
+        await showAppMessageDialog(context,
+            message: "${tr('Network_error')}: $error", isError: true);
       }
     }
   }
@@ -56,7 +60,7 @@ class _AddMarketPostPageState extends State<AddMarketPostPage> {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
-        title: Text("Add New Market Post"),
+        title: Text("Add_New_Market_Post").tr(),
       ),
       body: Padding(
         padding: EdgeInsets.all(16.0),
@@ -65,31 +69,31 @@ class _AddMarketPostPageState extends State<AddMarketPostPage> {
           child: Column(
             children: [
               TextFormField(
-                decoration: InputDecoration(labelText: "Title"),
+                decoration: InputDecoration(labelText: "Title".tr()),
                 validator: (value) => value == null || value.isEmpty
-                    ? "Please enter a title."
+                    ? tr("Please_enter_a_title")
                     : null,
                 onSaved: (value) => _title = value ?? "",
               ),
               TextFormField(
-                decoration: InputDecoration(labelText: "Description"),
+                decoration: InputDecoration(labelText: "Description".tr()),
                 validator: (value) => value == null || value.isEmpty
-                    ? "Please enter a description."
+                    ? tr("Please_enter_a_description")
                     : null,
                 onSaved: (value) => _description = value ?? "",
                 maxLines: 3,
               ),
               TextFormField(
-                decoration: InputDecoration(labelText: "Image URL"),
+                decoration: InputDecoration(labelText: "Image_URL".tr()),
                 validator: (value) => value == null || value.isEmpty
-                    ? "Please enter an image URL."
+                    ? tr("Please_enter_an_image_URL")
                     : null,
                 onSaved: (value) => _imageUrl = value ?? "",
               ),
               SizedBox(height: 20),
               ElevatedButton(
                 onPressed: _submitPost,
-                child: Text("Submit"),
+                child: Text("Submit").tr(),
               ),
             ],
           ),

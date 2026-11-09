@@ -1,0 +1,21 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Reel catalogue: readable by any signed-in-or-not app user (it's
+    // public farmer content shown on the Home banner and Reels
+    // dashboard), never writable from a client. New/removed clips only
+    // ever come from tool/fetch_youtube_reels.js or
+    // tool/migrate_reels_to_firestore.js, both of which authenticate as a
+    // service account and so bypass these rules entirely.
+    match /reels/{reelId} {
+      allow read: if true;
+      allow write: if false;
+    }
+
+    // Default-deny everything else until it's explicitly modeled here.
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

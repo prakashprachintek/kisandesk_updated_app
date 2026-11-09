@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 
 import 'address_model.dart';
 import 'address_service.dart';
+import 'fertilizer_ui.dart';
 
 
 class AddAddressScreen extends StatefulWidget {
@@ -64,7 +65,7 @@ class _AddAddressScreenState extends State<AddAddressScreen> {
     return Scaffold(
       appBar: AppBar(
         title: Text(widget.existingAddress == null ? 'Add_New_Address'.tr() : 'Edit_Address'.tr()),
-        backgroundColor: const Color.fromARGB(255, 29, 108, 92),
+        backgroundColor: kFertilizerBrandColor,
         foregroundColor: Colors.white,
       ),
       body: Form(
@@ -96,7 +97,7 @@ class _AddAddressScreenState extends State<AddAddressScreen> {
               ElevatedButton(
                 onPressed: _saveAddress,
                 style: ElevatedButton.styleFrom(
-                  backgroundColor: const Color.fromARGB(255, 29, 108, 92),
+                  backgroundColor: kFertilizerBrandColor,
                   minimumSize: const Size(double.infinity, 56),
                 ),
                 child: const Text('Save_Address', style: TextStyle(fontSize: 18, color: Colors.white)).tr(),
@@ -115,7 +116,7 @@ class _AddAddressScreenState extends State<AddAddressScreen> {
       validator: (v) => v!.trim().isEmpty ? 'Required'.tr() : null,
       decoration: InputDecoration(
         labelText: label,
-        prefixIcon: Icon(icon, color: const Color.fromARGB(255, 29, 108, 92)),
+        prefixIcon: Icon(icon, color: kFertilizerBrandColor),
         border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
       ),
     );

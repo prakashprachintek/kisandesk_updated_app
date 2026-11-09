@@ -12,6 +12,7 @@ import 'OTPVerificationScreen.dart';
 import 'package:http/http.dart' as http;
 import 'dart:convert';
 import 'signupDialog.dart';
+import 'package:mainproject1/src/shared/presentation/widgets/app_message_dialog.dart';
 
 class MobileVerificationScreen extends StatefulWidget {
   @override
@@ -45,9 +46,8 @@ class _MobileVerificationScreenState extends State<MobileVerificationScreen> {
     final phone = phoneController.text.trim();
 
     if (!isValid10Digit(phone)) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(phoneError ?? tr("Invalid_phone_number"))),
-      );
+      showAppMessageDialog(context,
+          message: phoneError ?? tr("Invalid_phone_number"), isError: true);
       return;
     }
 
@@ -90,21 +90,20 @@ class _MobileVerificationScreenState extends State<MobileVerificationScreen> {
             );
           } catch (e) {
             print("Signup dialog error: $e");
-            ScaffoldMessenger.of(context).showSnackBar(
-              SnackBar(content: Text(tr("Something_went_wrong._Try_again."))),
-            );
+            showAppMessageDialog(context,
+                message: tr("Something_went_wrong._Try_again."),
+                isError: true);
           }
         }
       } else {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-              content: Text(tr("Error: ${data["message"] ?? "Unknown error"}"))),
-        );
+        showAppMessageDialog(context,
+            message:
+                "${tr('Error')}: ${data["message"] ?? tr('Unknown')}",
+            isError: true);
       }
     } catch (e) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(tr("Network_error._Try_again."))),
-      );
+      showAppMessageDialog(context,
+          message: tr("Network_error._Try_again."), isError: true);
     } finally {
       setState(() => isLoading = false);
     }
@@ -179,7 +178,7 @@ class _MobileVerificationScreenState extends State<MobileVerificationScreen> {
                   keyboardType: TextInputType.phone,
                   maxLength: 10,
                   decoration: InputDecoration(
-                    labelText: tr("10-digit_number"),
+                    labelText: tr("phone_number"),
                     prefixIcon: Icon(Icons.phone, color: Colors.grey[700]),
                     fillColor: Colors.white,
                     filled: true,

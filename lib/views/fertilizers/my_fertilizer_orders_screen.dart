@@ -1,8 +1,11 @@
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
+import 'package:mainproject1/src/shared/presentation/widgets/home_fallback_back_handler.dart';
+import 'package:mainproject1/views/home/HomePage.dart';
 import 'fertilizer_model.dart';
 import 'fertilizer_api_service.dart';
 import 'fertilizer_order_detail_screen.dart';
+import 'fertilizer_ui.dart';
 
 class MyFertilizerOrdersScreen extends StatefulWidget {
   final String farmerId;
@@ -36,8 +39,24 @@ class _MyFertilizerOrdersScreenState extends State<MyFertilizerOrdersScreen> {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
+    return HomeFallbackBackHandler(
+      child: Scaffold(
       appBar: AppBar(
+        leading: IconButton(
+          icon: const Icon(Icons.arrow_back),
+          // This screen can end up as the navigation-stack root (e.g. right
+          // after placing an order), where there's nothing to pop — in that
+          // case, go Home instead of the button doing nothing.
+          onPressed: () {
+            if (Navigator.of(context).canPop()) {
+              Navigator.of(context).pop();
+            } else {
+              Navigator.of(context).pushReplacement(
+                MaterialPageRoute(builder: (_) => const HomePage()),
+              );
+            }
+          },
+        ),
         title: Text(
           'My_Fertilizer_Orders'.tr(),
           style: const TextStyle(fontWeight: FontWeight.bold),
@@ -121,18 +140,8 @@ class _MyFertilizerOrdersScreenState extends State<MyFertilizerOrdersScreen> {
                     }
                   },
                   child: Container(
-  margin: const EdgeInsets.symmetric(vertical: 8),
-  decoration: BoxDecoration(
-    borderRadius: BorderRadius.circular(15),
-    gradient: const LinearGradient(
-      colors: [
-        Colors.white,
-        Color.fromARGB(215, 223, 241, 223),
-      ],
-      begin: Alignment.topLeft,
-      end: Alignment.bottomRight,
-    ),
-  ),
+                    margin: const EdgeInsets.symmetric(vertical: 8),
+                    decoration: fertilizerCardGradientDecoration(),
                     child: Padding(
                       padding: const EdgeInsets.all(16),
                       child: Column(
@@ -230,18 +239,7 @@ class _MyFertilizerOrdersScreenState extends State<MyFertilizerOrdersScreen> {
                                   color: Colors.green,
                                 ),
                               ),
-                              Chip(
-                                label: Text(order.status),
-                                backgroundColor: order.status == 'Pending'
-                                    ? Colors.orange.shade100
-                                    : Colors.green.shade100,
-                                labelStyle: TextStyle(
-                                  color: order.status == 'Pending'
-                                      ? Colors.orange.shade900
-                                      : Colors.green.shade900,
-                                  fontWeight: FontWeight.bold,
-                                ),
-                              ),
+                              FertilizerStatusPill(status: order.status),
                             ],
                           ),
                         ],
@@ -253,6 +251,7 @@ class _MyFertilizerOrdersScreenState extends State<MyFertilizerOrdersScreen> {
             );
           },
         ),
+      ),
       ),
     );
   }

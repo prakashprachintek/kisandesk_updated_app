@@ -6,6 +6,7 @@ import 'package:url_launcher/url_launcher.dart';
 import '../services/user_session.dart';
 import '../services/api_config.dart';
 import 'transaction_detail_page.dart';
+import '../../src/shared/presentation/widgets/app_message_dialog.dart';
 
 class MyTransactionsPage extends StatefulWidget {
   const MyTransactionsPage({super.key});
@@ -78,7 +79,7 @@ class _MyTransactionsPageState extends State<MyTransactionsPage> {
               "status": item['status'] ?? '',
               "booked": item['created_at']?.split('T')[0] ?? '',
               "description":
-                  item['description'] ?? 'No Description available',
+                  item['description'] ?? tr('No_Description_available'),
               "full_name": fullName,
               "phone": phone,
             };
@@ -87,21 +88,18 @@ class _MyTransactionsPageState extends State<MyTransactionsPage> {
           setState(() => _isLoading = false);
         } else {
           setState(() => _isLoading = false);
-          ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(content: Text("Failed to fetch orders")),
-          );
+          showAppMessageDialog(context,
+              message: tr("Failed_to_fetch_orders"), isError: true);
         }
       } else {
         setState(() => _isLoading = false);
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text("Failed to fetch orders")),
-        );
+        showAppMessageDialog(context,
+            message: tr("Failed_to_fetch_orders"), isError: true);
       }
     } catch (e) {
       setState(() => _isLoading = false);
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text("Error fetching orders: $e")),
-      );
+      showAppMessageDialog(context,
+          message: "${tr('Error_fetching_orders')}: $e", isError: true);
     }
   }
 

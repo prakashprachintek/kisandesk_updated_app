@@ -1,18 +1,32 @@
+import 'dart:async';
 import 'dart:convert';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:get/get.dart';
-import 'package:get/get_core/src/get_main.dart';
 import 'package:http/http.dart' as http;
 import 'package:easy_localization/easy_localization.dart';
 import 'package:mainproject1/src/core/style/colors.dart';
 import 'package:mainproject1/src/features/auth/view_model/login_controller.dart';
 import 'package:mainproject1/src/shared/presentation/widgets/custom_text_field.dart';
+import 'package:mainproject1/src/shared/presentation/widgets/app_message_dialog.dart';
 import 'package:mainproject1/views/auth/OTPVerificationScreen.dart';
 import 'package:mainproject1/views/services/api_config.dart';
-import 'package:geolocator/geolocator.dart'; // ADDED: For getting GPS location
-import 'package:geocoding/geocoding.dart'; // ADDED: For converting lat/lng to pincode
+import 'package:mainproject1/views/services/user_session.dart';
+import 'package:geolocator/geolocator.dart';
+import 'package:geocoding/geocoding.dart';
+
+/// Finds the entry in [options] matching [value] ignoring case/whitespace,
+/// returning the exact string from [options] (needed so it matches a
+/// DropdownButtonFormField item by value) — falls back to null if no match.
+String? _matchIgnoringCase(List<String> options, String? value) {
+  if (value == null || value.trim().isEmpty) return null;
+  final normalized = value.trim().toLowerCase();
+  for (final option in options) {
+    if (option.trim().toLowerCase() == normalized) return option;
+  }
+  return null;
+}
 
 class SignupBottomSheet extends StatefulWidget {
   final String phone;
@@ -28,46 +42,84 @@ class _SignupBottomSheetState extends State<SignupBottomSheet> {
   final TextEditingController _pincodeController = TextEditingController();
   final _formKey = GlobalKey<FormState>();
 
-  // String? selectedDistrict; // COMMENTED OUT: Removed district field
-  // String? selectedTaluk; // COMMENTED OUT: Removed taluk field
-  // String? selectedVillage; // COMMENTED OUT: Removed village field
   bool hasSubmitted = false;
   bool isSubmitting = false;
-  bool isLoadingPincode = false; // ADDED: Track pincode loading state
+  bool isLoadingPincode = false;
+  bool isLoadingLocationDetails = false;
 
-  // List<String> districts = []; // COMMENTED OUT: Not needed anymore
-  // List<String> taluks = []; // COMMENTED OUT: Not needed anymore
-  // List<String> villagesList = []; // COMMENTED OUT: Not needed anymore
+  // Farmer/Partner role selection.
 
-  // Map<String, List<dynamic>> talukasMap = {}; // COMMENTED OUT: Not needed anymore
-  // Map<String, List<dynamic>> villagesMap = {}; // COMMENTED OUT: Not needed anymore
+  // District/Taluka/Village — no longer collected from the user; instead
+  // silently auto-detected from the pincode in the background and sent
+  // along with the signup payload as a best-effort value.
+  String? _selectedDistrict;
+  String? _selectedTaluk;
+  String? _selectedVillage;
+  List<String> _districts = [];
+  Map<String, List<dynamic>> _talukasMap = {};
+  Map<String, List<dynamic>> _villagesMap = {};
+  bool _locationDataLoaded = false;
 
   @override
   void initState() {
     super.initState();
-    // _loadLocationData(); // COMMENTED OUT: No need to load districts/taluks/villages
+    _loadLocationData();
 
-    // ADDED: Show location permission popup when signup opens
     WidgetsBinding.instance.addPostFrameCallback((_) {
       _showLocationPermissionDialog();
     });
   }
 
-  // ADDED: Beautiful location permission dialog - user MUST select location
-  // UPDATED: Removed "Don't Allow" button - location is mandatory now
+  @override
+  void dispose() {
+    _nameController.dispose();
+    _pincodeController.dispose();
+    super.dispose();
+  }
+
+  Future<void> _loadLocationData() async {
+    try {
+      final String jsonString =
+          await rootBundle.loadString('assets/loadLocation_data.json');
+      final Map<String, dynamic> locationData = json.decode(jsonString);
+
+      _talukasMap = Map.from(locationData['talukas'] as Map);
+      _villagesMap = Map.from(locationData['villages'] as Map);
+
+      _talukasMap.forEach((key, value) {
+        value.sort((a, b) =>
+            a.toString().toLowerCase().compareTo(b.toString().toLowerCase()));
+      });
+      _villagesMap.forEach((key, value) {
+        value.sort((a, b) =>
+            a.toString().toLowerCase().compareTo(b.toString().toLowerCase()));
+      });
+
+      _districts =
+          List<String>.from(locationData['districts']['Karnataka'] ?? []);
+      _districts.sort((a, b) => a.toLowerCase().compareTo(b.toLowerCase()));
+
+      if (mounted) setState(() => _locationDataLoaded = true);
+    } catch (e) {
+      debugPrint('Failed to load location data: $e');
+    }
+  }
+
+  // Location permission dialog — mandatory choice between "detect for me"
+  // and "I'll enter it myself", so a user who doesn't want to grant
+  // location access isn't stuck.
   Future<void> _showLocationPermissionDialog() async {
     await showDialog(
       context: context,
-      barrierDismissible: false, // UPDATED: User cannot dismiss, must choose
+      barrierDismissible: false,
       builder: (BuildContext dialogContext) {
         return Dialog(
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)), // UPDATED: Better rounded corners
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
           child: Padding(
-            padding: const EdgeInsets.all(24), // UPDATED: More padding for better look
+            padding: const EdgeInsets.all(24),
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
-                // UPDATED: Better icon design with gradient background
                 Container(
                   padding: const EdgeInsets.all(20),
                   decoration: BoxDecoration(
@@ -86,89 +138,64 @@ class _SignupBottomSheetState extends State<SignupBottomSheet> {
                   ),
                 ),
                 const SizedBox(height: 24),
-
-                // UPDATED: Title with better styling
-                const Text(
-                  "Location Required",
-                  style: TextStyle(
-                    fontSize: 22,
-                    fontWeight: FontWeight.bold,
-                  ),
+                Text(
+                  tr("Location_Required"),
+                  style: const TextStyle(fontSize: 22, fontWeight: FontWeight.bold),
                 ),
                 const SizedBox(height: 12),
-
-                // UPDATED: Clear description
                 Text(
-                  "Turn on location to auto-detect your pincode for faster signup.",
+                  tr("Turn_on_location_to_auto_detect_pincode"),
                   textAlign: TextAlign.center,
-                  style: TextStyle(
-                    fontSize: 15,
-                    color: Colors.grey[700],
-                    height: 1.4,
-                  ),
+                  style: TextStyle(fontSize: 15, color: Colors.grey[700], height: 1.4),
                 ),
                 const SizedBox(height: 28),
-
-                // REMOVED: Don't Allow button - location is mandatory now
-                // TextButton(
-                // onPressed: () {
-                // Navigator.of(context).pop();
-                // setState(() => isLoadingPincode = false);
-                // },
-                // child: const Text("Don't Allow"),
-                // ),
-
-                // UPDATED: Button - Only This Time with better design
-                SizedBox(
-                  width: double.infinity,
-                  child: OutlinedButton(
-                    style: OutlinedButton.styleFrom(
-                      padding: const EdgeInsets.symmetric(vertical: 16),
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(12),
-                      ),
-                      side: BorderSide(color: AppColors.buttonPrimary, width: 1.5),
-                    ),
-                    onPressed: () async {
-                      Navigator.of(dialogContext).pop(); // Close dialog
-                      await _getUserPincode(accuracy: LocationAccuracy.low); // FIXED: Now triggers location
-                    },
-                    child: Text(
-                      "Only This Time",
-                      style: TextStyle(
-                        fontSize: 16,
-                        fontWeight: FontWeight.w600,
-                        color: AppColors.buttonPrimary,
-                      ),
-                    ),
-                  ),
-                ),
-                const SizedBox(height: 14),
-
-                // UPDATED: Button - While Using App with gradient
                 SizedBox(
                   width: double.infinity,
                   child: ElevatedButton(
                     style: ElevatedButton.styleFrom(
                       backgroundColor: AppColors.buttonPrimary,
                       padding: const EdgeInsets.symmetric(vertical: 16),
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(12),
-                      ),
+                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
                       elevation: 0,
                     ),
                     onPressed: () async {
-                      Navigator.of(dialogContext).pop(); // Close dialog
-                      await _getUserPincode(accuracy: LocationAccuracy.high); // FIXED: Now triggers location + turns on GPS if off
+                      Navigator.of(dialogContext).pop();
+                      await _getUserPincode(accuracy: LocationAccuracy.high);
                     },
-                    child: const Text(
-                      "Enable Location",
-                      style: TextStyle(
-                        fontSize: 16,
-                        fontWeight: FontWeight.w600,
-                        color: Colors.white,
-                      ),
+                    child: Text(
+                      tr("Enable_Location"),
+                      style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600, color: Colors.white),
                     ),
+                  ),
+                ),
+                const SizedBox(height: 12),
+                SizedBox(
+                  width: double.infinity,
+                  child: OutlinedButton(
+                    style: OutlinedButton.styleFrom(
+                      padding: const EdgeInsets.symmetric(vertical: 16),
+                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                      side: BorderSide(color: AppColors.buttonPrimary, width: 1.5),
+                    ),
+                    onPressed: () async {
+                      Navigator.of(dialogContext).pop();
+                      await _getUserPincode(accuracy: LocationAccuracy.low);
+                    },
+                    child: Text(
+                      tr("Only_This_Time"),
+                      style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600, color: AppColors.buttonPrimary),
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 8),
+                // Always-available escape hatch — no one gets stuck unable
+                // to reach the form just because they don't want to share
+                // location.
+                TextButton(
+                  onPressed: () => Navigator.of(dialogContext).pop(),
+                  child: Text(
+                    tr("Ill_enter_pincode_manually"),
+                    style: TextStyle(fontSize: 14, color: Colors.grey[600]),
                   ),
                 ),
               ],
@@ -179,61 +206,50 @@ class _SignupBottomSheetState extends State<SignupBottomSheet> {
     );
   }
 
-  // UPDATED: Get user pincode + auto prompt to turn on GPS if it's OFF like Zepto
   Future<void> _getUserPincode({required LocationAccuracy accuracy}) async {
-    setState(() => isLoadingPincode = true); // Start loading
+    setState(() => isLoadingPincode = true);
     try {
-      // 1. Check if location services are enabled on device
       bool serviceEnabled = await Geolocator.isLocationServiceEnabled();
 
-      // ADDED: If GPS is OFF, open Android's native "Turn on location?" popup
-      // This is the Zepto-style behavior - system dialog to enable GPS
       if (!serviceEnabled) {
         if (mounted) {
-          // ADDED: This triggers Android system popup: "Turn on device location?"
-          // User sees native dialog with "No thanks" and "OK" buttons
-          await Geolocator.openLocationSettings(); // Opens system location settings
-
-          // ADDED: Wait and check again if user enabled it
+          await Geolocator.openLocationSettings();
           await Future.delayed(const Duration(milliseconds: 500));
           serviceEnabled = await Geolocator.isLocationServiceEnabled();
 
-          // ADDED: If still OFF after popup, show our dialog again to force user
           if (!serviceEnabled) {
-            ScaffoldMessenger.of(context).showSnackBar(
-              const SnackBar(content: Text("Location is required to detect pincode")),
-            );
-            await _showLocationPermissionDialog(); // Re-show our dialog
+            if (mounted) {
+              showAppMessageDialog(context,
+                  message: tr("Location_off_enter_pincode_manually"),
+                  isError: true);
+            }
             setState(() => isLoadingPincode = false);
             return;
           }
         }
       }
 
-      // 2. Check and request permission
       LocationPermission permission = await Geolocator.checkPermission();
       if (permission == LocationPermission.denied) {
         permission = await Geolocator.requestPermission();
         if (permission == LocationPermission.denied) {
           if (mounted) {
-            ScaffoldMessenger.of(context).showSnackBar(
-              const SnackBar(content: Text("Location permission is required for signup")),
-            );
-            await _showLocationPermissionDialog(); // UPDATED: Re-show dialog if denied
+            showAppMessageDialog(context,
+                message: tr("Location_permission_denied_enter_manually"),
+                isError: true);
           }
           setState(() => isLoadingPincode = false);
           return;
         }
       }
 
-      // 3. If user permanently denied, open app settings
       if (permission == LocationPermission.deniedForever) {
         if (mounted) {
           ScaffoldMessenger.of(context).showSnackBar(
             SnackBar(
-              content: const Text("Please enable location from settings"),
+              content: Text(tr("Please_enable_location_from_settings")),
               action: SnackBarAction(
-                label: "Settings",
+                label: tr("Settings"),
                 onPressed: () => Geolocator.openAppSettings(),
               ),
             ),
@@ -243,68 +259,110 @@ class _SignupBottomSheetState extends State<SignupBottomSheet> {
         return;
       }
 
-      // 4. Get current GPS coordinates - this works now because GPS is ON
+      // A hard timeout so a slow/stuck GPS fix can't leave the user staring
+      // at a spinner forever — falls through to manual entry instead.
       Position position = await Geolocator.getCurrentPosition(
-        desiredAccuracy: accuracy, // Use accuracy from dialog selection
+        desiredAccuracy: accuracy,
+        timeLimit: const Duration(seconds: 12),
       );
 
-      // 5. Convert coordinates to address using reverse geocoding
       List<Placemark> placemarks = await placemarkFromCoordinates(
         position.latitude,
         position.longitude,
       );
 
-      // 6. Extract pincode from address and fill textfield
       if (placemarks.isNotEmpty && mounted) {
         String? pincode = placemarks.first.postalCode;
-        if (pincode!= null && pincode.isNotEmpty) {
+        if (pincode != null && pincode.isNotEmpty) {
           setState(() {
             _pincodeController.text = pincode;
             isLoadingPincode = false;
           });
+          await _lookupPincodeLocation(pincode);
         } else {
           setState(() => isLoadingPincode = false);
-          ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(content: Text("Could not detect pincode. Please enter manually.")),
-          );
+          if (mounted) {
+            showAppMessageDialog(context,
+                message: tr("Could_not_detect_pincode_enter_manually"),
+                isError: true);
+          }
         }
       }
-    } catch (e) {
-      print("Error getting pincode: $e");
+    } on TimeoutException {
       if (mounted) {
         setState(() => isLoadingPincode = false);
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text("Error: ${e.toString()}")),
-        );
+        showAppMessageDialog(context,
+            message: tr("Location_took_too_long_enter_manually"),
+            isError: true);
+      }
+    } catch (e) {
+      debugPrint("Error getting pincode: $e");
+      if (mounted) {
+        setState(() => isLoadingPincode = false);
+        showAppMessageDialog(context,
+            message: tr("Something_went_wrong_enter_pincode_manually"),
+            isError: true);
       }
     }
   }
 
-  // COMMENTED OUT: Not needed anymore - removed district/taluk/village loading
-  // Future<void> _loadLocationData() async {
-  // final String jsonString =
-  // await rootBundle.loadString('assets/loadLocation_data.json');
-  // final Map<String, dynamic> locationData = json.decode(jsonString);
-  //
-  // talukasMap = Map.from(locationData['talukas']);
-  // villagesMap = Map.from(locationData['villages']);
-  //
-  // talukasMap.forEach((key, value) {
-  // value.sort((a, b) =>
-  // a.toString().toLowerCase().compareTo(b.toString().toLowerCase()));
-  // });
-  //
-  // villagesMap.forEach((key, value) {
-  // value.sort((a, b) =>
-  // a.toString().toLowerCase().compareTo(b.toString().toLowerCase()));
-  // });
-  //
-  // setState(() {
-  // districts =
-  // List<String>.from(locationData['districts']['Karnataka']?? []);
-  // districts.sort((a, b) => a.toLowerCase().compareTo(b.toLowerCase()));
-  // });
-  // }
+  /// Looks up state/district/taluka/village for a 6-digit pincode via
+  /// India Post's public pincode API, then matches the result against the
+  /// app's static location list (case-insensitively) so the dropdowns
+  /// prefill — but everything stays editable in case of a mismatch.
+  Future<void> _lookupPincodeLocation(String pincode) async {
+    if (pincode.length != 6 || !_locationDataLoaded) return;
+
+    setState(() => isLoadingLocationDetails = true);
+    try {
+      final response = await http
+          .get(Uri.parse('https://api.postalpincode.in/pincode/$pincode'))
+          .timeout(const Duration(seconds: 8));
+
+      final List<dynamic> decoded = jsonDecode(response.body);
+      if (decoded.isEmpty || decoded.first['Status'] != 'Success') {
+        setState(() => isLoadingLocationDetails = false);
+        return;
+      }
+
+      final List<dynamic> postOffices = decoded.first['PostOffice'] ?? [];
+      if (postOffices.isEmpty) {
+        setState(() => isLoadingLocationDetails = false);
+        return;
+      }
+
+      final first = postOffices.first as Map<String, dynamic>;
+      final district = _matchIgnoringCase(_districts, first['District'] as String?);
+
+      String? taluk;
+      if (district != null) {
+        final taluks = List<String>.from(_talukasMap[district] ?? []);
+        taluk = _matchIgnoringCase(taluks, first['Block'] as String?);
+      }
+
+      String? village;
+      if (taluk != null) {
+        final villages = List<String>.from(_villagesMap[taluk] ?? []);
+        // Try every returned post office name against the village list —
+        // a pincode can span several villages, any match is a good prefill.
+        for (final po in postOffices) {
+          village = _matchIgnoringCase(villages, po['Name'] as String?);
+          if (village != null) break;
+        }
+      }
+
+      if (!mounted) return;
+      setState(() {
+        _selectedDistrict = district;
+        _selectedTaluk = taluk;
+        _selectedVillage = village;
+        isLoadingLocationDetails = false;
+      });
+    } catch (e) {
+      debugPrint('Pincode lookup failed: $e');
+      if (mounted) setState(() => isLoadingLocationDetails = false);
+    }
+  }
 
   Future<void> _submitForm() async {
     setState(() => hasSubmitted = true);
@@ -320,11 +378,12 @@ class _SignupBottomSheetState extends State<SignupBottomSheet> {
           body: jsonEncode({
             "phoneNumber": widget.phone,
             "fullName": _nameController.text.trim(),
-            "district": "", // COMMENTED OUT - sending empty string
-            "taluka": "", // COMMENTED OUT - sending empty string
-            "village": "", // COMMENTED OUT - sending empty string
+            "district": _selectedDistrict ?? "",
+            "taluka": _selectedTaluk ?? "",
+            "village": _selectedVillage ?? "",
             "pincode": _pincodeController.text.trim(),
             "state": "Karnataka",
+            "userType": UserSession.kRoleFarmer,
           }),
         );
 
@@ -344,37 +403,35 @@ class _SignupBottomSheetState extends State<SignupBottomSheet> {
             if (mounted) {
               Navigator.of(context).pop();
               ScaffoldMessenger.of(context).showSnackBar(
-                SnackBar(content: Text(tr("Sign_Up_Initiated_Successfully" ))),
+                SnackBar(content: Text(tr("Sign_Up_Initiated_Successfully"))),
               );
               Navigator.push(
                 context,
                 MaterialPageRoute(
-                  builder: (_) =>
-                      OTPVerificationScreen(phoneNumber: widget.phone),
+                  builder: (_) => OTPVerificationScreen(
+                    phoneNumber: widget.phone,
+                    initialRole: UserSession.kRoleFarmer,
+                  ),
                 ),
               );
             }
           } else {
-            ScaffoldMessenger.of(context).showSnackBar(
-              SnackBar(
-                content:
-                Text(otpData["message"]?? tr("Failed_to_generate_OTP")),
-              ),
-            );
+            showAppMessageDialog(context,
+                message: otpData["message"] ?? tr("Failed_to_generate_OTP"),
+                isError: true);
           }
         } else {
-          ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(
-              content: Text(data["message"]?? tr("Registration_failed")),
-            ),
-          );
+          showAppMessageDialog(context,
+              message: data["message"] ?? tr("Registration_failed"),
+              isError: true);
         }
       } catch (e) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(tr("Error: $e"))),
-        );
+        if (mounted) {
+          showAppMessageDialog(context,
+              message: "${tr('Error')}: $e", isError: true);
+        }
       } finally {
-        setState(() => isSubmitting = false);
+        if (mounted) setState(() => isSubmitting = false);
       }
     }
   }
@@ -383,7 +440,7 @@ class _SignupBottomSheetState extends State<SignupBottomSheet> {
   Widget build(BuildContext context) {
     return DraggableScrollableSheet(
       expand: false,
-      initialChildSize: 0.75, //
+      initialChildSize: 0.85,
       minChildSize: 0.5,
       maxChildSize: 0.95,
       builder: (context, scrollController) {
@@ -404,7 +461,6 @@ class _SignupBottomSheetState extends State<SignupBottomSheet> {
                   borderRadius: BorderRadius.circular(10),
                 ),
               ),
-
               Expanded(
                 child: SingleChildScrollView(
                   controller: scrollController,
@@ -413,16 +469,12 @@ class _SignupBottomSheetState extends State<SignupBottomSheet> {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        // Header
                         Row(
                           mainAxisAlignment: MainAxisAlignment.spaceBetween,
                           children: [
                             Text(
                               tr("Sign_Up"),
-                              style: const TextStyle(
-                                fontSize: 20,
-                                fontWeight: FontWeight.w600,
-                              ),
+                              style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w600),
                             ),
                             IconButton(
                               icon: const Icon(Icons.close),
@@ -438,14 +490,12 @@ class _SignupBottomSheetState extends State<SignupBottomSheet> {
                           keyboardType: TextInputType.phone,
                         ),
                         const SizedBox(height: 12),
-                        // Full Name
                         CustomTextField(
                           controller: _nameController,
                           label: tr("full_name"),
                           keyboardType: TextInputType.name,
                           hint: "Eg: Ram Kumar",
-                          validator: (value) => value == null ||
-                              value.trim().isEmpty
+                          validator: (value) => value == null || value.trim().isEmpty
                               ? tr("please_enter_full_name")
                               : null,
                           onChanged: (value) {
@@ -455,95 +505,9 @@ class _SignupBottomSheetState extends State<SignupBottomSheet> {
                             }
                           },
                         ),
-                        const SizedBox(height: 12),
+                        const SizedBox(height: 16),
 
-                        // District - COMMENTED OUT
-                        // DropdownButtonFormField<String>(
-                        // value: selectedDistrict,
-                        // decoration: _dropdownDecoration(tr("district")),
-                        // hint: Text(tr("Select_District"),style: TextStyle(color: Colors.black26),),
-                        // items: districts.map((district) {
-                        // return DropdownMenuItem(
-                        // value: district,
-                        // child: Text(district),
-                        // );
-                        // }).toList(),
-                        // onChanged: (value) {
-                        // setState(() {
-                        // selectedDistrict = value;
-                        // selectedTaluk = null;
-                        // selectedVillage = null;
-                        // taluks = value!= null
-                        //? List<String>.from(talukasMap[value]?? [])
-                        // : [];
-                        // villagesList = [];
-                        // });
-                        // },
-                        // validator: (value) =>
-                        // value == null? tr("Please_select_a_district") : null,
-                        // ),
-                        // const SizedBox(height: 12),
-
-                        // Taluk - COMMENTED OUT
-                        // if (selectedDistrict!= null)...[
-                        // DropdownButtonFormField<String>(
-                        // value: selectedTaluk,
-                        // isExpanded: true,
-                        // decoration: _dropdownDecoration(tr("taluka")),
-                        // hint: Text(tr("Select_Taluka",),style: TextStyle(color: Colors.black26),),
-                        // items: taluks.map((taluk) {
-                        // return DropdownMenuItem<String>(
-                        // value: taluk,
-                        // child: Text(
-                        // taluk,
-                        // overflow: TextOverflow.ellipsis,
-                        // ),
-                        // );
-                        // }).toList(),
-                        // onChanged: (value) {
-                        // setState(() {
-                        // selectedTaluk = value;
-                        // selectedVillage = null;
-                        // villagesList = value!= null
-                        //? List<String>.from(villagesMap[value]?? [])
-                        // : [];
-                        // });
-                        // },
-                        // validator: (value) =>
-                        // value == null? tr("Please_select_a_taluka") : null,
-                        // ),
-                        // const SizedBox(height: 12),
-                        // ],
-
-                        // Village - COMMENTED OUT
-                        // if (selectedTaluk!= null)...[
-                        // DropdownButtonFormField<String>(
-                        // value: selectedVillage,
-                        // isExpanded: true,
-                        // decoration: _dropdownDecoration(tr("village")),
-                        // hint: Text(tr("Select_Village"),style: TextStyle(color: Colors.black26),),
-                        //
-                        // items: villagesList.map((village) {
-                        // return DropdownMenuItem<String>(
-                        // value: village,
-                        // child: Text(
-                        // village,
-                        // overflow: TextOverflow.ellipsis,
-                        // ),
-                        // );
-                        // }).toList(),
-                        // onChanged: (value) {
-                        // setState(() {
-                        // selectedVillage = value;
-                        // });
-                        // },
-                        // validator: (value) =>
-                        // value == null? tr("Please_select_a_village") : null,
-                        // ),
-                        // const SizedBox(height: 12),
-                        // ],
-
-                        // Pincode - AUTO-FILLED FROM GPS
+                        // ---------- Pincode ----------
                         Stack(
                           alignment: Alignment.centerRight,
                           children: [
@@ -552,19 +516,25 @@ class _SignupBottomSheetState extends State<SignupBottomSheet> {
                               fieldType: TextFieldType.pinCode,
                               keyboardType: TextInputType.number,
                               label: tr("pincode"),
-                              hint: isLoadingPincode? "Fetching location..." : "Eg: 568038",
+                              hint: isLoadingPincode ? tr("Fetching_location...") : "Eg: 568038",
                               readOnly: isLoadingPincode,
                               validator: (value) {
                                 if (value == null || value.trim().isEmpty) {
                                   return tr("please_enter_pincode");
                                 }
-                                if (value.length!= 6) {
+                                if (value.length != 6) {
                                   return tr("pincode_must_be_6_digits");
                                 }
                                 return null;
                               },
+                              onChanged: (value) {
+                                if (hasSubmitted) _formKey.currentState!.validate();
+                                if (value.length == 6) {
+                                  _lookupPincodeLocation(value);
+                                }
+                              },
                             ),
-                            if (isLoadingPincode)
+                            if (isLoadingPincode || isLoadingLocationDetails)
                               const Padding(
                                 padding: EdgeInsets.only(right: 12),
                                 child: SizedBox(
@@ -575,13 +545,19 @@ class _SignupBottomSheetState extends State<SignupBottomSheet> {
                               ),
                           ],
                         ),
-                        const SizedBox(height: 80), // extra space above button
+                        Padding(
+                          padding: const EdgeInsets.only(top: 4, left: 4),
+                          child: Text(
+                            tr("Detected_automatically_edit_if_needed"),
+                            style: TextStyle(fontSize: 11.5, color: Colors.grey[600]),
+                          ),
+                        ),
+                        const SizedBox(height: 80),
                       ],
                     ),
                   ),
                 ),
               ),
-
               Padding(
                 padding: const EdgeInsets.only(bottom: 40.0),
                 child: SafeArea(
@@ -590,31 +566,26 @@ class _SignupBottomSheetState extends State<SignupBottomSheet> {
                     width: double.infinity,
                     child: Column(
                       children: [
-
                         ElevatedButton(
                           style: ElevatedButton.styleFrom(
                             minimumSize: const Size(double.infinity, 50),
-                            shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(10),
-                            ),
+                            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
                           ),
-                          onPressed: isSubmitting || isLoadingPincode? null : _submitForm,
+                          onPressed: isSubmitting || isLoadingPincode ? null : _submitForm,
                           child: isSubmitting
                               ? const SizedBox(
-                            height: 22,
-                            width: 22,
-                            child: CircularProgressIndicator(strokeWidth: 2),
-                          )
+                                  height: 22,
+                                  width: 22,
+                                  child: CircularProgressIndicator(strokeWidth: 2),
+                                )
                               : Text(tr("submit")),
                         ),
-                        // Terms
                         Padding(
                           padding: const EdgeInsets.symmetric(vertical: 8.0),
                           child: Text.rich(
                             TextSpan(
                               text: tr("By_continuing,_you_agree_to_our_"),
-                              style:
-                              const TextStyle(fontSize: 13, color: Colors.black54),
+                              style: const TextStyle(fontSize: 13, color: Colors.black54),
                               children: [
                                 TextSpan(
                                   text: tr("Terms_&_Conditions"),
@@ -623,8 +594,7 @@ class _SignupBottomSheetState extends State<SignupBottomSheet> {
                                     fontWeight: FontWeight.w600,
                                     decoration: TextDecoration.underline,
                                   ),
-                                  recognizer: TapGestureRecognizer()
-                                    ..onTap = controller.openTerms,
+                                  recognizer: TapGestureRecognizer()..onTap = controller.openTerms,
                                 ),
                                 const TextSpan(text: " and "),
                                 TextSpan(
@@ -634,8 +604,7 @@ class _SignupBottomSheetState extends State<SignupBottomSheet> {
                                     fontWeight: FontWeight.w600,
                                     decoration: TextDecoration.underline,
                                   ),
-                                  recognizer: TapGestureRecognizer()
-                                    ..onTap = controller.openPrivacyPolicy,
+                                  recognizer: TapGestureRecognizer()..onTap = controller.openPrivacyPolicy,
                                 ),
                               ],
                             ),
@@ -651,23 +620,6 @@ class _SignupBottomSheetState extends State<SignupBottomSheet> {
           ),
         );
       },
-    );
-  }
-
-  InputDecoration _dropdownDecoration(String label) {
-    return InputDecoration(
-      labelText: label,
-      border: OutlineInputBorder(borderRadius: BorderRadius.circular(8)),
-      enabledBorder: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(8),
-        borderSide: const BorderSide(color: Colors.grey, width: 1),
-      ),
-      focusedBorder: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(8),
-        borderSide:
-        BorderSide(color: Theme.of(context).primaryColor, width: 2.0),
-      ),
-      contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 14),
     );
   }
 }

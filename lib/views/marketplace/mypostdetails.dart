@@ -7,7 +7,8 @@ import 'package:mainproject1/views/other/add_page.dart';
 import '../services/api_config.dart'; 
 import '../services/user_session.dart'; 
 import 'Market_page.dart'; 
-import 'Postdetailspage.dart'; 
+import 'Postdetailspage.dart';
+import '../../src/shared/presentation/widgets/app_message_dialog.dart';
 
 
 const String FETCH_API_URL = '${KD.api}/admin/fetchpost_by_userid';
@@ -295,17 +296,18 @@ class _MyPostsPageState extends State<MyPostsPage> {
     final userId = UserSession.userId;
     if (userId == null) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-              content: Text('Error: User session expired. Cannot delete post')),
-        );
+        showAppMessageDialog(context,
+            message:
+                "${tr('Error')}: ${tr('User_session_expired_Cannot_delete_post')}",
+            isError: true);
       }
       return;
     }
 
     ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(
-          content: Text('Attempting to delete post...'), duration: Duration(seconds: 2)),
+      SnackBar(
+          content: Text(tr('Attempting_to_delete_post')),
+          duration: Duration(seconds: 2)),
     );
 
     try {
@@ -326,7 +328,7 @@ class _MyPostsPageState extends State<MyPostsPage> {
         if (mounted) {
           ScaffoldMessenger.of(context).showSnackBar(
             SnackBar(
-                content: Text(data['message'] ?? 'Post_deleted_successfully!'.tr)),
+                content: Text(data['message'] ?? tr('Post_deleted_successfully'))),
           );
 
 
@@ -346,13 +348,9 @@ class _MyPostsPageState extends State<MyPostsPage> {
     } catch (e) {
       print('❌ Delete error: $e');
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text('Deletion failed: ${e.toString()}'),
-            backgroundColor: Colors.red,
-            duration: const Duration(seconds: 4),
-          ),
-        );
+        showAppMessageDialog(context,
+            message: "${tr('Deletion_failed')}: ${e.toString()}",
+            isError: true);
       }
     }
   }

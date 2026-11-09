@@ -3,6 +3,7 @@ import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
+import 'package:easy_localization/easy_localization.dart';
 import 'package:http/http.dart' as http;
 import 'package:image_picker/image_picker.dart';
 
@@ -116,7 +117,7 @@ Future<Map<String, dynamic>?> uploadImageDialog({
           // UI
           // --------------------------------------------------------
           return AlertDialog(
-            title: const Text('Update Profile Picture'),
+            title: Text('Update_Profile_Picture'.tr()),
             content: ConstrainedBox(
               constraints: const BoxConstraints(maxWidth: 340, minWidth: 280),
               child: SingleChildScrollView(
@@ -154,7 +155,7 @@ Future<Map<String, dynamic>?> uploadImageDialog({
                           child: ElevatedButton.icon(
                             onPressed: isUploading ? null : takePhoto,
                             icon: const Icon(Icons.camera_alt),
-                            label: const Text('Take Photo'),
+                            label: Text('Take_Photo'.tr()),
                           ),
                         ),
                       ],
@@ -168,7 +169,7 @@ Future<Map<String, dynamic>?> uploadImageDialog({
                           child: ElevatedButton.icon(
                             onPressed: isUploading ? null : pickFromGallery,
                             icon: const Icon(Icons.photo_library),
-                            label: const Text('Pick Image'),
+                            label: Text('Choose_from_Gallery'.tr()),
                           ),
                         ),
                       ],
@@ -180,7 +181,7 @@ Future<Map<String, dynamic>?> uploadImageDialog({
             actions: [
               TextButton(
                 onPressed: () => Navigator.of(context).pop(),
-                child: const Text('Cancel'),
+                child: const Text('Cancel').tr(),
               ),
               ElevatedButton(
                 onPressed: isUploading
@@ -195,7 +196,7 @@ Future<Map<String, dynamic>?> uploadImageDialog({
                         height: 20,
                         child: CircularProgressIndicator(strokeWidth: 2),
                       )
-                    : const Text('Upload'),
+                    : Text('Upload'.tr()),
               ),
             ],
           );

@@ -1,5 +1,20 @@
 import 'dart:convert';
 
+const Map<String, String> _kUnitDisplayNames = {
+  'Ltr': 'Ltr',
+  'ltr': 'Ltr',
+  'Gm': 'Gm',
+  'gm': 'Gm',
+  'Kg': 'Kg',
+  'kg': 'Kg',
+  'Ml': 'ml',
+  'ml': 'ml',
+};
+
+String formatFertilizerUnit(String unit) {
+  return _kUnitDisplayNames[unit.trim()] ?? unit.trim();
+}
+
 class Fertilizer {
   final String id;
   final String productName;
@@ -22,7 +37,7 @@ class Fertilizer {
   final List<Review>? reviews;
 
   // COMPUTED VALUES (SUPER USEFUL)
-  String get unit => '$productQuantity ${_formatUnit(productUnit)}';
+  String get unit => '$productQuantity ${formatFertilizerUnit(productUnit)}';
   double get mrp => double.tryParse(mrpPrice) ?? 0.0;
   double get sell => double.tryParse(sellPrice) ?? 0.0;
   double get discountPercent => mrp > 0 ? ((mrp - sell) / mrp) * 100 : 0.0;
@@ -116,24 +131,32 @@ class Fertilizer {
     );
   }
 
-  static String _formatUnit(String unit) {
-    final map = {
-      'Ltr': 'Ltr',
-      'ltr': 'Ltr',
-      'Gm': 'Gm',
-      'gm': 'Gm',
-      'Kg': 'Kg',
-      'kg': 'Kg',
-      'Ml': 'ml',
-      'ml': 'ml',
-    };
-    return map[unit.trim()] ?? unit.trim();
-  }
-
   static int _parseIntSafe(dynamic value) {
     if (value is int) return value;
     if (value is String) return int.tryParse(value) ?? 0;
     return 0;
+  }
+
+  /// Placeholder used when a cart/order references a product that no
+  /// longer exists (deleted or missing from the catalog response).
+  factory Fertilizer.notFound(String productId) {
+    return Fertilizer(
+      id: '',
+      productName: 'Product Not Found',
+      mrpPrice: '0',
+      sellPrice: '0',
+      productQuantity: '1',
+      productUnit: 'Unit',
+      productId: productId,
+      soldQuantity: '0',
+      availableQuantity: 0,
+      status: '',
+      images: const [],
+      isDeleted: true,
+      createdAt: '',
+      createdBy: '',
+      category: '',
+    );
   }
 }
 
@@ -337,21 +360,7 @@ class NestedProduct {
   // Helpful computed properties
   double get sell => double.tryParse(sellPrice) ?? 0.0;
   double get mrp => double.tryParse(mrpPrice) ?? 0.0;
-  String get unit => '$productQuantity ${_formatUnit(productUnit)}';
-
-  static String _formatUnit(String unit) {
-    final map = {
-      'Ltr': 'Ltr',
-      'ltr': 'Ltr',
-      'Gm': 'Gm',
-      'gm': 'Gm',
-      'Kg': 'Kg',
-      'kg': 'Kg',
-      'Ml': 'ml',
-      'ml': 'ml',
-    };
-    return map[unit.trim()] ?? unit.trim();
-  }
+  String get unit => '$productQuantity ${formatFertilizerUnit(productUnit)}';
 }
 
 class ProductDetail {

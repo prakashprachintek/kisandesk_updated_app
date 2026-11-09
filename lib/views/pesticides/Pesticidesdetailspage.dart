@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:easy_localization/easy_localization.dart';
 import 'package:share_plus/share_plus.dart'; // Import share_plus package
 
 
@@ -182,7 +183,7 @@ class _PesticidesdetailspageState extends State<Pesticidesdetailspage> {
                         borderRadius: BorderRadius.circular(16),
                       ),
                     ),
-                    child: Text("Add to Cart"),
+                    child: Text("Add_to_Cart").tr(),
                   ),
                 ),
                 SizedBox(width: 16),
@@ -197,7 +198,7 @@ class _PesticidesdetailspageState extends State<Pesticidesdetailspage> {
                         borderRadius: BorderRadius.circular(16),
                       ),
                     ),
-                    child: Text("Buy Now"),
+                    child: Text("Buy_Now").tr(),
                   ),
                 ),
               ],

@@ -6,11 +6,10 @@ import 'dart:convert';
 import 'package:http/http.dart' as http;
 import 'package:image_picker/image_picker.dart';
 import 'package:dropdown_search/dropdown_search.dart';
-import 'package:lottie/lottie.dart';
-import 'package:geolocator/geolocator.dart';
 import 'package:mainproject1/views/marketplace/Market_page.dart';
 import 'package:mainproject1/views/services/api_config.dart';
 import 'package:mainproject1/views/services/image_compression.dart';
+import '../../src/shared/presentation/widgets/app_message_dialog.dart';
 import '../services/user_session.dart';
 
 class AddMarketPostPage extends StatefulWidget {
@@ -36,17 +35,8 @@ class _AddMarketPostPageState extends State<AddMarketPostPage> {
   String? _description;
   String? _phoneNumber;
   String? _price;
-  String? _quantity;
   String? _base64Image;
   String? _fileName;
-  bool _useCurrentLocation = false;
-  double? _latitude;
-  double? _longitude;
-  Map<String, dynamic> _locationData = {};
-  List<String> _states = [];
-  List<String> _districts = [];
-  List<String> _talukas = [];
-  List<String> _villages = [];
   String? _selectedState;
   String? _selectedDistrict;
   String? _selectedTaluka;
@@ -55,34 +45,28 @@ class _AddMarketPostPageState extends State<AddMarketPostPage> {
   bool _isSubmitting = false;
   bool _hasSubmitted = false;
 
-  // Separate form keys for each step
   final _formKeyStep1 = GlobalKey<FormState>();
-  final _formKeyStep2 = GlobalKey<FormState>();
 
   final Map<String, Map<String, String>> _categoryFieldLabels = {
     'cattle': {
       'cropName': 'Cattle_Name'.tr(),
       'description': 'Cattle_Description'.tr(),
       'price': 'Price'.tr(),
-      'quantity': 'Number_of_Cattle'.tr(),
     },
     'crop': {
       'cropName': 'crop_Name'.tr(),
       'description': 'Crop_Description'.tr(),
       'price': 'Price'.tr(),
-      'quantity': 'Quantity_(Kg)'.tr(),
     },
     'land': {
       'cropName': 'Land_Name'.tr(),
       'description': 'Land_Description'.tr(),
       'price': 'Price'.tr(),
-      'quantity': 'Total_Area_(Acres)'.tr(),
     },
     'machinery': {
       'cropName': 'Machine_Name'.tr(),
       'description': 'Machine_Description'.tr(),
       'price': 'Price'.tr(),
-      'quantity': 'Quantity_Available'.tr(),
     },
   };
 
@@ -117,54 +101,10 @@ class _AddMarketPostPageState extends State<AddMarketPostPage> {
     ],
   };
 
-  final Map<String, List<String>> _quantityOptions = {
-    'cattle': ['1', '2', '3', '4', '5', '6', '7', '8', '9', '10+'],
-    'land': [
-      '1 Acre',
-      '2 Acres',
-      '3 Acres',
-      '4 Acres',
-      '5 Acres',
-      '6 Acres',
-      '7 Acres',
-      '8 Acres',
-      '9 Acres',
-      '10 Acres',
-      'More than 10 Acres'
-    ],
-    'machinery': [
-      '1 Unit',
-      '2 Units',
-      '3 Units',
-      '4 Units',
-      '5 Units',
-      '6 Units',
-      '7 Units',
-      '8 Units',
-      '9 Units',
-      '10 Units',
-      'More than 10 Units'
-    ],
-    'crop': [
-      '10 Kg',
-      '20 Kg',
-      '30 Kg',
-      '40 Kg',
-      '50 Kg',
-      '60 Kg',
-      '70 Kg',
-      '80 Kg',
-      '90 Kg',
-      '100 kg',
-      'More than 100 Kg'
-    ],
-  };
-
   Map<String, String> _currentFieldLabels = {
     'cropName': 'Title',
     'description': 'description',
     'price': 'price',
-    'quantity': 'quantity',
   };
 
   @override
@@ -177,83 +117,6 @@ class _AddMarketPostPageState extends State<AddMarketPostPage> {
     _selectedDistrict = user['district'];
     _selectedTaluka = user['taluka'];
     _selectedVillage = user['village'];
-    _loadLocationData();
-  }
-
-  Future<void> _loadLocationData() async {
-    try {
-      final String response =
-          await rootBundle.loadString('assets/loadLocation_data.json');
-      final data = json.decode(response);
-      setState(() {
-        _locationData = data;
-        _states = List<String>.from(_locationData['states']);
-        if (_selectedState != null) {
-          _districts = List<String>.from(
-              _locationData['districts'][_selectedState] ?? []);
-          if (_selectedDistrict != null) {
-            _talukas = List<String>.from(
-                _locationData['talukas'][_selectedDistrict] ?? []);
-            if (_selectedTaluka != null) {
-              _villages = List<String>.from(
-                  _locationData['villages'][_selectedTaluka] ?? []);
-            }
-          }
-        }
-      });
-    } catch (e) {
-      print("Failed to load location data: $e");
-    }
-  }
-
-  void updateDistricts(String state) {
-    setState(() {
-      _selectedDistrict = null;
-      _selectedTaluka = null;
-      _selectedVillage = null;
-      _districts = List<String>.from(_locationData['districts'][state] ?? []);
-      _talukas = [];
-      _villages = [];
-      if (_hasSubmitted) _validateCurrentStep();
-    });
-  }
-
-  void updateTalukas(String district) {
-    setState(() {
-      _selectedTaluka = null;
-      _selectedVillage = null;
-      _talukas = List<String>.from(_locationData['talukas'][district] ?? []);
-      _villages = [];
-      if (_hasSubmitted) _validateCurrentStep();
-    });
-  }
-
-  void updateVillages(String taluka) {
-    setState(() {
-      _selectedVillage = null;
-      _villages = List<String>.from(_locationData['villages'][taluka] ?? []);
-      if (_hasSubmitted) _validateCurrentStep();
-    });
-  }
-
-  void _handleNext() {
-    if (_currentStep == 0) {
-      if (_selectedCategory == null) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(tr("Please select a category"))),
-        );
-        return;
-      }
-      _updateFieldLabels(_selectedCategory);
-    } else if (_currentStep == 1) {
-      if (!_formKeyStep1.currentState!.validate()) {
-        setState(() => _hasSubmitted = true);
-        return;
-      }
-    }
-    if (_currentStep < 2) {
-      setState(() => _currentStep++);
-    }
   }
 
   void _handleBack() {
@@ -273,8 +136,6 @@ class _AddMarketPostPageState extends State<AddMarketPostPage> {
   void _validateCurrentStep() {
     if (_currentStep == 1) {
       _formKeyStep1.currentState?.validate();
-    } else if (_currentStep == 2) {
-      _formKeyStep2.currentState?.validate();
     }
   }
 
@@ -288,18 +149,14 @@ class _AddMarketPostPageState extends State<AddMarketPostPage> {
         _phoneNumber!.length == 10 &&
         _price != null &&
         _price!.isNotEmpty &&
-        _quantity != null &&
-        _quantity!.isNotEmpty && // Required for ALL
         _base64Image != null &&
         _base64Image!.isNotEmpty &&
-        (_useCurrentLocation
-            ? (_latitude != null && _longitude != null)
-            : (_selectedState != null &&
-                _selectedDistrict != null &&
-                _selectedTaluka != null &&
-                _selectedVillage != null &&
-                _pincode != null &&
-                _pincode!.length == 6));
+        _selectedState != null &&
+        _selectedDistrict != null &&
+        _selectedTaluka != null &&
+        _selectedVillage != null &&
+        _pincode != null &&
+        _pincode!.length == 6;
   }
 
   Widget _buildStep0() {
@@ -605,94 +462,6 @@ class _AddMarketPostPageState extends State<AddMarketPostPage> {
                   : null,
             ),
             SizedBox(height: 16),
-            // QUANTITY: Always shown
-            if (_quantityOptions.containsKey(_selectedCategory))
-              DropdownSearch<String>(
-                items: _quantityOptions[_selectedCategory] ?? [],
-                dropdownDecoratorProps: DropDownDecoratorProps(
-                  dropdownSearchDecoration: InputDecoration(
-                    labelText:
-                        tr(_currentFieldLabels['quantity'] ?? "quantity".tr()),
-                    labelStyle: TextStyle(color: Colors.grey[600]),
-                    border: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(8)),
-                    enabledBorder: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(8),
-                      borderSide: BorderSide(color: Colors.grey.shade400),
-                    ),
-                    focusedBorder: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(8),
-                      borderSide:
-                          BorderSide(color: Color(0xFF00AD83), width: 2),
-                    ),
-                    errorBorder: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(8),
-                      borderSide: BorderSide(color: Colors.red, width: 2),
-                    ),
-                    focusedErrorBorder: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(8),
-                      borderSide: BorderSide(color: Colors.red, width: 2),
-                    ),
-                    contentPadding:
-                        EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-                  ),
-                ),
-                onChanged: (val) {
-                  setState(() {
-                    _quantity = val;
-                    if (_hasSubmitted) _validateCurrentStep();
-                  });
-                },
-                selectedItem: _quantity,
-                validator: (value) =>
-                    value == null ? tr('Please_select_a_quantity') : null,
-                popupProps: PopupProps.menu(
-                  showSearchBox: false,
-                  menuProps: MenuProps(
-                    borderRadius: BorderRadius.circular(8),
-                    elevation: 4,
-                  ),
-                ),
-              )
-            else
-              TextFormField(
-                decoration: InputDecoration(
-                  labelText:
-                      tr(_currentFieldLabels['quantity'] ?? "quantity".tr()),
-                  labelStyle: TextStyle(color: Colors.grey[600]),
-                  border: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(8)),
-                  enabledBorder: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(8),
-                    borderSide: BorderSide(color: Colors.grey.shade400),
-                  ),
-                  focusedBorder: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(8),
-                    borderSide: BorderSide(color: Color(0xFF00AD83), width: 2),
-                  ),
-                  errorBorder: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(8),
-                    borderSide: BorderSide(color: Colors.red, width: 2),
-                  ),
-                  focusedErrorBorder: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(8),
-                    borderSide: BorderSide(color: Colors.red, width: 2),
-                  ),
-                  contentPadding:
-                      EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-                ),
-                keyboardType: TextInputType.number,
-                onChanged: (val) {
-                  _quantity = val;
-                  if (_hasSubmitted) _validateCurrentStep();
-                  setState(() {});
-                },
-                initialValue: _quantity,
-                validator: (value) => value == null || value.trim().isEmpty
-                    ? tr('Please_enter_a_quantity')
-                    : null,
-              ),
-            SizedBox(height: 16),
             GestureDetector(
               onTap: _base64Image == null ? _pickImage : null,
               child: Container(
@@ -759,296 +528,6 @@ class _AddMarketPostPageState extends State<AddMarketPostPage> {
                   gradientColors: [Colors.grey, Colors.grey],
                 ),
                 _GradientButton(
-                  text: tr("Next"),
-                  onPressed: _handleNext,
-                ),
-              ],
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-
-  Widget _buildStep2() {
-    return SingleChildScrollView(
-      child: Form(
-        key: _formKeyStep2,
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Lottie.asset('assets/animations/location.json', height: 180),
-            SizedBox(height: 10),
-            Center(
-              child: Text(
-                tr("Enter_Location_&_Submit"),
-                style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold),
-              ),
-            ),
-            SizedBox(height: 20),
-            _buildLocationToggle(),
-            SizedBox(height: 16),
-            if (!_useCurrentLocation) ...[
-              DropdownSearch<String>(
-                items: _states,
-                dropdownDecoratorProps: DropDownDecoratorProps(
-                  dropdownSearchDecoration: InputDecoration(
-                    labelText: tr('state'),
-                    labelStyle: TextStyle(color: Colors.grey[600]),
-                    border: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(8)),
-                    enabledBorder: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(8),
-                      borderSide: BorderSide(color: Colors.grey.shade400),
-                    ),
-                    focusedBorder: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(8),
-                      borderSide:
-                          BorderSide(color: Color(0xFF00AD83), width: 2),
-                    ),
-                    errorBorder: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(8),
-                      borderSide: BorderSide(color: Colors.red, width: 2),
-                    ),
-                    focusedErrorBorder: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(8),
-                      borderSide: BorderSide(color: Colors.red, width: 2),
-                    ),
-                    contentPadding:
-                        EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-                  ),
-                ),
-                onChanged: (val) {
-                  setState(() {
-                    _selectedState = val;
-                    if (val != null) updateDistricts(val);
-                    if (_hasSubmitted) _validateCurrentStep();
-                  });
-                },
-                selectedItem: _selectedState,
-                validator: (value) => !_useCurrentLocation && value == null
-                    ? tr('please_select_state')
-                    : null,
-                popupProps: PopupProps.menu(
-                  showSearchBox: true,
-                  menuProps: MenuProps(
-                    borderRadius: BorderRadius.circular(8),
-                    elevation: 4,
-                  ),
-                ),
-              ),
-              SizedBox(height: 16),
-              DropdownSearch<String>(
-                items: _districts,
-                dropdownDecoratorProps: DropDownDecoratorProps(
-                  dropdownSearchDecoration: InputDecoration(
-                    labelText: tr('district'),
-                    labelStyle: TextStyle(color: Colors.grey[600]),
-                    border: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(8)),
-                    enabledBorder: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(8),
-                      borderSide: BorderSide(color: Colors.grey.shade400),
-                    ),
-                    focusedBorder: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(8),
-                      borderSide:
-                          BorderSide(color: Color(0xFF00AD83), width: 2),
-                    ),
-                    errorBorder: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(8),
-                      borderSide: BorderSide(color: Colors.red, width: 2),
-                    ),
-                    focusedErrorBorder: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(8),
-                      borderSide: BorderSide(color: Colors.red, width: 2),
-                    ),
-                    contentPadding:
-                        EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-                  ),
-                ),
-                onChanged: (val) {
-                  setState(() {
-                    _selectedDistrict = val;
-                    if (val != null) updateTalukas(val);
-                    if (_hasSubmitted) _validateCurrentStep();
-                  });
-                },
-                selectedItem: _selectedDistrict,
-                validator: (value) => !_useCurrentLocation &&
-                        _selectedState != null &&
-                        value == null
-                    ? tr('please_select_district')
-                    : null,
-                popupProps: PopupProps.menu(
-                  showSearchBox: true,
-                  menuProps: MenuProps(
-                    borderRadius: BorderRadius.circular(8),
-                    elevation: 4,
-                  ),
-                ),
-              ),
-              SizedBox(height: 16),
-              DropdownSearch<String>(
-                items: _talukas,
-                dropdownDecoratorProps: DropDownDecoratorProps(
-                  dropdownSearchDecoration: InputDecoration(
-                    labelText: tr('taluka'),
-                    labelStyle: TextStyle(color: Colors.grey[600]),
-                    border: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(8)),
-                    enabledBorder: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(8),
-                      borderSide: BorderSide(color: Colors.grey.shade400),
-                    ),
-                    focusedBorder: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(8),
-                      borderSide:
-                          BorderSide(color: Color(0xFF00AD83), width: 2),
-                    ),
-                    errorBorder: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(8),
-                      borderSide: BorderSide(color: Colors.red, width: 2),
-                    ),
-                    focusedErrorBorder: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(8),
-                      borderSide: BorderSide(color: Colors.red, width: 2),
-                    ),
-                    contentPadding:
-                        EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-                  ),
-                ),
-                onChanged: (val) {
-                  setState(() {
-                    _selectedTaluka = val;
-                    if (val != null) updateVillages(val);
-                    if (_hasSubmitted) _validateCurrentStep();
-                  });
-                },
-                selectedItem: _selectedTaluka,
-                validator: (value) => !_useCurrentLocation &&
-                        _selectedDistrict != null &&
-                        value == null
-                    ? tr('please_enter_taluka')
-                    : null,
-                popupProps: PopupProps.menu(
-                  showSearchBox: true,
-                  menuProps: MenuProps(
-                    borderRadius: BorderRadius.circular(8),
-                    elevation: 4,
-                  ),
-                ),
-              ),
-              SizedBox(height: 16),
-              DropdownSearch<String>(
-                items: _villages,
-                dropdownDecoratorProps: DropDownDecoratorProps(
-                  dropdownSearchDecoration: InputDecoration(
-                    labelText: tr('village'),
-                    labelStyle: TextStyle(color: Colors.grey[600]),
-                    border: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(8)),
-                    enabledBorder: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(8),
-                      borderSide: BorderSide(color: Colors.grey.shade400),
-                    ),
-                    focusedBorder: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(8),
-                      borderSide:
-                          BorderSide(color: Color(0xFF00AD83), width: 2),
-                    ),
-                    errorBorder: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(8),
-                      borderSide: BorderSide(color: Colors.red, width: 2),
-                    ),
-                    focusedErrorBorder: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(8),
-                      borderSide: BorderSide(color: Colors.red, width: 2),
-                    ),
-                    contentPadding:
-                        EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-                  ),
-                ),
-                onChanged: (val) {
-                  setState(() {
-                    _selectedVillage = val;
-                    if (_hasSubmitted) _validateCurrentStep();
-                  });
-                },
-                selectedItem: _selectedVillage,
-                validator: (value) => !_useCurrentLocation &&
-                        _selectedTaluka != null &&
-                        value == null
-                    ? tr('please_enter_village')
-                    : null,
-                popupProps: PopupProps.menu(
-                  showSearchBox: true,
-                  menuProps: MenuProps(
-                    borderRadius: BorderRadius.circular(8),
-                    elevation: 4,
-                  ),
-                ),
-              ),
-              SizedBox(height: 16),
-              TextFormField(
-                decoration: InputDecoration(
-                  labelText: tr("pincode"),
-                  labelStyle: TextStyle(color: Colors.grey[600]),
-                  border: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(8)),
-                  enabledBorder: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(8),
-                    borderSide: BorderSide(color: Colors.grey.shade400),
-                  ),
-                  focusedBorder: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(8),
-                    borderSide: BorderSide(color: Color(0xFF00AD83), width: 2),
-                  ),
-                  errorBorder: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(8),
-                    borderSide: BorderSide(color: Colors.red, width: 2),
-                  ),
-                  focusedErrorBorder: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(8),
-                    borderSide: BorderSide(color: Colors.red, width: 2),
-                  ),
-                  contentPadding:
-                      EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-                ),
-                keyboardType: TextInputType.number,
-                inputFormatters: [
-                  FilteringTextInputFormatter.digitsOnly,
-                  LengthLimitingTextInputFormatter(6),
-                ],
-                onChanged: (val) {
-                  _pincode = val;
-                  if (_hasSubmitted) _validateCurrentStep();
-                  setState(() {});
-                },
-                initialValue: _pincode,
-                validator: (value) {
-                  if (!_useCurrentLocation) {
-                    if (value == null || value.trim().isEmpty) {
-                      return tr('Please_enter_a_pincode');
-                    }
-                    if (value.length != 6) {
-                      return tr('pincode_must_be_6_digits');
-                    }
-                  }
-                  return null;
-                },
-              ),
-              SizedBox(height: 24),
-            ],
-            Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [
-                _GradientButton(
-                  text: tr("Back"),
-                  onPressed: _handleBack,
-                  gradientColors: [Colors.grey, Colors.grey],
-                ),
-                _GradientButton(
                   text: tr("submit"),
                   onPressed: _isSubmitting ? null : _submitMarketPost,
                   gradientColors: isFormValid()
@@ -1066,99 +545,10 @@ class _AddMarketPostPageState extends State<AddMarketPostPage> {
     );
   }
 
-  Widget _buildLocationToggle() {
-    return Row(
-      mainAxisAlignment: MainAxisAlignment.center,
-      children: [
-        ToggleButtons(
-          borderRadius: BorderRadius.circular(8),
-          isSelected: [!_useCurrentLocation, _useCurrentLocation],
-          onPressed: (index) async {
-            setState(() {
-              if (index == 0) {
-                _useCurrentLocation = false;
-                _latitude = null;
-                _longitude = null;
-              } else {
-                _useCurrentLocation = true;
-              }
-              if (_hasSubmitted) _validateCurrentStep();
-            });
-            if (_useCurrentLocation) {
-              await _fetchCurrentLocation();
-            }
-          },
-          children: [
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 12),
-              child: Text(tr("Manual")),
-            ),
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 12),
-              child: Text(tr("Current")),
-            ),
-          ],
-        ),
-      ],
-    );
-  }
-
-  Future<void> _fetchCurrentLocation() async {
-    bool serviceEnabled = await Geolocator.isLocationServiceEnabled();
-    if (!serviceEnabled) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(tr("Location_services_are_disabled"))),
-      );
-      setState(() => _useCurrentLocation = false);
-      return;
-    }
-    LocationPermission permission = await Geolocator.checkPermission();
-    if (permission == LocationPermission.denied) {
-      permission = await Geolocator.requestPermission();
-      if (permission == LocationPermission.denied) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(tr("Location_permission_is_denied"))),
-        );
-        setState(() => _useCurrentLocation = false);
-        return;
-      }
-    }
-    if (permission == LocationPermission.deniedForever) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-            content: Text(tr("Location_permission_is_permanently_denied"))),
-      );
-      setState(() => _useCurrentLocation = false);
-      return;
-    }
-    Position pos = await Geolocator.getCurrentPosition(
-        desiredAccuracy: LocationAccuracy.high);
-    setState(() {
-      _latitude = pos.latitude;
-      _longitude = pos.longitude;
-    });
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text(tr("Current location: $_latitude, $_longitude"))),
-    );
-  }
-
   Future<void> _submitMarketPost() async {
     setState(() => _hasSubmitted = true);
 
-    if (!_formKeyStep2.currentState!.validate() || !isFormValid()) {
-      setState(() => _isSubmitting = false);
-      return;
-    }
-
-    if (_selectedCategory == null || !isFormValid()) {
-      setState(() => _isSubmitting = false);
-      return;
-    }
-
-    if (_useCurrentLocation && (_latitude == null || _longitude == null)) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(tr("Unable_to_fetch_current_location"))),
-      );
+    if (!_formKeyStep1.currentState!.validate() || !isFormValid()) {
       setState(() => _isSubmitting = false);
       return;
     }
@@ -1193,13 +583,10 @@ class _AddMarketPostPageState extends State<AddMarketPostPage> {
         if (attempt < 3) {
           await Future.delayed(Duration(milliseconds: 500));
         } else {
-          ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(
-              content: Text(
-                "Failed to upload image: ${'Status ${imageResponse.statusCode}'}",
-              ),
-            ),
-          );
+          await showAppMessageDialog(context,
+              message:
+                  "${tr('Failed_to_upload_image')}: Status ${imageResponse.statusCode}",
+              isError: true);
           setState(() => _isSubmitting = false);
           return;
         }
@@ -1213,9 +600,9 @@ class _AddMarketPostPageState extends State<AddMarketPostPage> {
         "cropName": _cropName ?? '',
         "description": _description ?? '',
         "price": int.tryParse(_price ?? '0') ?? 0,
-        "quantity":
-            int.tryParse(_quantity?.replaceAll(RegExp(r'[^0-9]'), '') ?? '0') ??
-                0,
+        // Quantity is no longer collected from the farmer — the backend
+        // still requires the field, so send a placeholder value.
+        "quantity": 1,
         "state": _selectedState ?? '',
         "district": _selectedDistrict ?? '',
         "taluka": _selectedTaluka ?? '',
@@ -1224,11 +611,6 @@ class _AddMarketPostPageState extends State<AddMarketPostPage> {
         "category": _selectedCategory,
         "fileName": _fileName,
       };
-
-      if (_useCurrentLocation) {
-        postData["latitude"] = _latitude;
-        postData["longitude"] = _longitude;
-      }
 
       bool postCreated = false;
       for (int attempt = 1; attempt <= 3; attempt++) {
@@ -1242,26 +624,18 @@ class _AddMarketPostPageState extends State<AddMarketPostPage> {
 
         if (postResponse.statusCode == 200 || postResponse.statusCode == 201) {
           postCreated = true;
-          showDialog(
-            context: context,
-            barrierDismissible: false,
-            builder: (_) => AlertDialog(
-              title: Text(tr("Submission_Successful")),
-              content: Text(tr(
-                  "Market_Post_Initiated_Successfully._Redirecting_to_Marketplace...")),
-              actions: [
-                TextButton(
-                  onPressed: () {
-                    Navigator.of(context).pop();
-                    Navigator.pushReplacement(
-                      context,
-                      MaterialPageRoute(builder: (_) => MarketPage()),
-                    );
-                  },
-                  child: Text(tr("OK")),
-                ),
-              ],
-            ),
+          // Wait for the confirmation dialog to close before tearing down
+          // this screen's navigation stack — matches the Order Placed
+          // pattern used after checkout.
+          await showAppMessageDialog(
+            context,
+            title: tr("Submission_Successful"),
+            message: tr("Market_Post_Initiated_Successfully."),
+          );
+          if (!mounted) return;
+          Navigator.pushReplacement(
+            context,
+            MaterialPageRoute(builder: (_) => MarketPage()),
           );
           break;
         }
@@ -1270,13 +644,10 @@ class _AddMarketPostPageState extends State<AddMarketPostPage> {
           await Future.delayed(Duration(milliseconds: 500));
         } else {
           final responseData = jsonDecode(postResponse.body);
-          ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(
-              content: Text(
-                "Failed to add post: ${responseData['message'] ?? 'Status ${postResponse.statusCode}'}",
-              ),
-            ),
-          );
+          await showAppMessageDialog(context,
+              message:
+                  "${tr('Failed_to_add_post')}: ${responseData['message'] ?? 'Status ${postResponse.statusCode}'}",
+              isError: true);
         }
       }
 
@@ -1284,14 +655,14 @@ class _AddMarketPostPageState extends State<AddMarketPostPage> {
         setState(() => _isSubmitting = false);
       }
     } on SocketException {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(tr("Please_check_your_internet_connection"))),
-      );
+      showAppMessageDialog(context,
+          message: tr("Please_check_your_internet_connection"),
+          isError: true);
     } catch (e) {
       print("Submission error: $e");
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(tr("An unexpected error occurred: $e"))),
-      );
+      showAppMessageDialog(context,
+          message: "${tr('An_unexpected_error_occurred')}: $e",
+          isError: true);
     } finally {
       setState(() => _isSubmitting = false);
     }
@@ -1342,9 +713,8 @@ class _AddMarketPostPageState extends State<AddMarketPostPage> {
 
   Future<void> _handleImageSelection(XFile? pickedFile) async {
     if (pickedFile == null) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(tr("No_image_selected"))),
-      );
+      showAppMessageDialog(context,
+          message: tr("No_image_selected"), isError: true);
       return;
     }
 
@@ -1370,26 +740,18 @@ class _AddMarketPostPageState extends State<AddMarketPostPage> {
       }
     } catch (e) {
       print("Error processing image: $e");
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(tr("Failed_to_process_and_convert_image"))),
-      );
+      showAppMessageDialog(context,
+          message: tr("Failed_to_process_and_convert_image"), isError: true);
     }
   }
 
   @override
   Widget build(BuildContext context) {
-    Widget stepWidget;
-    if (_currentStep == 0) {
-      stepWidget = _buildStep0();
-    } else if (_currentStep == 1) {
-      stepWidget = _buildStep1();
-    } else {
-      stepWidget = _buildStep2();
-    }
+    final stepWidget = _currentStep == 0 ? _buildStep0() : _buildStep1();
 
     return Scaffold(
       appBar: AppBar(
-        title: Text(tr("Add Market Post (Step ${_currentStep + 1}/3)")),
+        title: Text(tr("Add Market Post (Step ${_currentStep + 1}/2)")),
       ),
       body: Padding(
         padding: const EdgeInsets.all(16),

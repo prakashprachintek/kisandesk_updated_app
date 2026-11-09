@@ -1,5 +1,6 @@
 // CombinedDashboardPage.dart
 import 'package:flutter/material.dart';
+import 'package:easy_localization/easy_localization.dart';
 import '../home/DashboardTab_page.dart';
 import '../posts/MyTransactionPage.dart';
 import 'MyPostsPage.dart';
@@ -21,7 +22,7 @@ class CombinedDashboardPage extends StatelessWidget {
       length: 4, // Labour Requests, Posts, My Posts, My Transactions
       child: Scaffold(
         appBar: AppBar(
-          title: Text('Dashboard'),
+          title: Text('Dashboard').tr(),
           backgroundColor: Colors.transparent,
           flexibleSpace: Container(
             decoration: BoxDecoration(

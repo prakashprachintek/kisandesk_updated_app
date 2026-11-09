@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:easy_localization/easy_localization.dart';
 import 'package:firebase_database/firebase_database.dart';
 import 'dart:convert';
 import 'PostDetailsPage.dart';
@@ -20,7 +21,7 @@ class MarketTabbedPage extends StatelessWidget {
       length: 3, // Posts, My Posts, and Transactions
       child: Scaffold(
         appBar: AppBar(
-          title: Text("Market"),
+          title: Text("Market").tr(),
           centerTitle: true,
           backgroundColor: Colors.transparent,
           flexibleSpace: Container(
@@ -75,7 +76,7 @@ class PostsTab extends StatelessWidget {
         if (snapshot.connectionState == ConnectionState.waiting)
           return Center(child: CircularProgressIndicator());
         if (!snapshot.hasData || snapshot.data!.snapshot.value == null)
-          return Center(child: Text("No posts available."));
+          return Center(child: Text("No_posts_available").tr());
         Map<dynamic, dynamic> data = snapshot.data!.snapshot.value as Map<dynamic, dynamic>;
         List<Map<String, dynamic>> posts =
         data.values.map((e) => Map<String, dynamic>.from(e)).toList();
@@ -157,14 +158,14 @@ class MyPostsTab extends StatelessWidget {
         if (snapshot.connectionState == ConnectionState.waiting)
           return Center(child: CircularProgressIndicator());
         if (!snapshot.hasData || snapshot.data!.snapshot.value == null)
-          return Center(child: Text("No posts available."));
+          return Center(child: Text("No_posts_available").tr());
         Map<dynamic, dynamic> data = snapshot.data!.snapshot.value as Map<dynamic, dynamic>;
         List<Map<String, dynamic>> posts =
         data.values.map((e) => Map<String, dynamic>.from(e)).toList();
         // Filter posts to include only those created by the current user
         posts = posts.where((post) => post['userId'] == userData['uid']).toList();
         if (posts.isEmpty) {
-          return Center(child: Text("No posts available."));
+          return Center(child: Text("No_posts_available").tr());
         }
         return GridView.builder(
           padding: EdgeInsets.all(8),

@@ -1,5 +1,7 @@
+import 'dart:io';
 import 'dart:ui';
 import 'package:firebase_crashlytics/firebase_crashlytics.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:firebase_messaging/firebase_messaging.dart';
@@ -10,16 +12,24 @@ import 'package:google_fonts/google_fonts.dart';
 import 'package:mainproject1/firebase_options.dart';
 import 'package:mainproject1/src/core/di/dependency_injection.dart';
 import 'package:mainproject1/src/core/routes/app_routes.dart';
-
+import 'package:mainproject1/src/shared/presentation/widgets/connectivity_banner.dart';
 
 import 'views/other/welcome.dart';
 import 'views/home/HomePage.dart';
+import 'src/shared/presentation/widgets/role_switch.dart';
 import 'views/services/user_session.dart';
 import 'views/notification module/push_notification_service.dart';
 import 'views/services/version_control_service.dart';
+import 'views/services/dev_http_overrides.dart';
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
+
+  // Dev/test server (13.233.81.148) uses a TLS cert that's expired and
+  // issued for a different hostname — trust it in debug builds only.
+  if (kDebugMode) {
+    HttpOverrides.global = DevHttpOverrides();
+  }
 
   // Load stored user session before app starts
   await UserSession.loadUserFromPrefs();
@@ -75,7 +85,7 @@ class _MyAppState extends State<MyApp> {
   @override
   void initState() {
     super.initState();
-   // Wait until the Navigator overlay is ready, then check version
+    // Wait until the Navigator overlay is ready, then check version
     WidgetsBinding.instance.addPostFrameCallback((_) async {
       // ---- robust wait for overlay ----
       while (MyApp.navigatorKey.currentState?.overlay == null) {
@@ -85,24 +95,55 @@ class _MyAppState extends State<MyApp> {
       VersionControlService.checkAppVersion();
     });
   }
+
   static final GlobalKey<NavigatorState> navigatorKey =
-    GlobalKey<NavigatorState>();
+      GlobalKey<NavigatorState>();
   @override
   Widget build(BuildContext context) {
     return GetMaterialApp(
+      // NOTE: deliberately no `key: ValueKey(locale)` here. That was tried
+      // as a way to force every already-built screen to pick up a new
+      // locale immediately, but keying the whole GetMaterialApp forces
+      // Flutter to tear down and recreate its Navigator (and the
+      // GlobalKey — MyApp.navigatorKey — bound to it) on every single
+      // switch. GetX keeps its own internal routing/observer state tied
+      // to that Navigator, and repeatedly destroying + recreating it left
+      // that state increasingly inconsistent, so language switching would
+      // stop working after toggling back and forth a few times. The
+      // Navigator here now stays a single stable instance for the app's
+      // whole lifetime; screens instead force their own refresh by
+      // resetting navigation to a fresh instance of themselves right
+      // after calling context.setLocale() (see HomePage's language
+      // dropdown and RoleSwitch for the pattern) — same end result
+      // (fresh tr() calls everywhere), without repeatedly tearing down
+      // the app's core navigation plumbing.
       title: 'Kisan Desk'.tr(),
       debugShowCheckedModeBanner: false,
       theme: _buildThemeData(),
-      navigatorKey: MyApp.navigatorKey, // Optional, GetX manages this internally
+      navigatorKey:
+          MyApp.navigatorKey, // Optional, GetX manages this internally
       // locale: context.locale,
       supportedLocales: context.supportedLocales,
       localizationsDelegates: context.localizationDelegates,
       locale: EasyLocalization.of(context)!.locale,
+      // Wraps every screen with a "no internet connection" banner, so
+      // individual screens don't each need their own connectivity check.
+      builder: (context, child) =>
+          ConnectivityBanner(child: child ?? const SizedBox.shrink()),
       // 👇 GetX handles routes and navigation
-      home: UserSession.user != null ? HomePage() : KisanDeskScreen(),
+      // HomePage (with its usual app bar, bottom nav, drawer, and banner)
+      // is always the landing page. Role/category only changes what's
+      // reachable from there — e.g. HomePage's Partner tile (see
+      // _buildCategoriesGrid) and, once in Partner mode, which dashboard
+      // resolvePartnerDestination sends the user to.
+      home: UserSession.user != null
+          ? (UserSession.isPartnerMode
+              ? resolvePartnerDestination()
+              : HomePage())
+          : KisanDeskScreen(),
 
       // Optional named route setup if needed
-      getPages:AppRoutes.routes,
+      getPages: AppRoutes.routes,
     );
   }
 
@@ -116,7 +157,7 @@ class _MyAppState extends State<MyApp> {
         Theme.of(context).textTheme,
       ),
       appBarTheme: AppBarTheme(
-        backgroundColor: Color.fromARGB(255, 29, 108, 92),//appbar color
+        backgroundColor: Color.fromARGB(255, 29, 108, 92), //appbar color
         foregroundColor: Colors.white,
         elevation: 4,
       ),

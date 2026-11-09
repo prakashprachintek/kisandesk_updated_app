@@ -8,6 +8,7 @@ import 'package:http/http.dart' as http;
 import '../services/api_config.dart';
 import '../services/image_compression.dart';
 import '../services/user_session.dart';
+import '../../src/shared/presentation/widgets/app_message_dialog.dart';
 
 class ListMyMachineryPage extends StatefulWidget {
   const ListMyMachineryPage({Key? key}) : super(key: key);
@@ -241,11 +242,10 @@ class _ListMyMachineryPageState extends State<ListMyMachineryPage> {
 
   void _showGenericError() {
     if (!mounted) return;
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text("Failed to add machinery. Please try again.".tr()),
-        backgroundColor: Colors.red,
-      ),
+    showAppMessageDialog(
+      context,
+      message: "Failed to add machinery. Please try again.".tr(),
+      isError: true,
     );
   }
 
@@ -337,33 +337,21 @@ class _ListMyMachineryPageState extends State<ListMyMachineryPage> {
           if (responseData["status"] == "success") {
             // ── Real success ──
             if (!mounted) return;
-            showDialog(
-              context: context,
-              barrierDismissible: false,
-              builder: (_) => AlertDialog(
-                title: Text("Success".tr()),
-                content: Text("Machinery_added_successfully".tr()),
-                actions: [
-                  TextButton(
-                    onPressed: () {
-                      Navigator.pop(context);
-                      Navigator.pop(context); // or .pushReplacement() etc.
-                    },
-                    child: Text("OK".tr()),
-                  ),
-                ],
-              ),
+            await showAppMessageDialog(
+              context,
+              title: "Success".tr(),
+              message: "Machinery_added_successfully".tr(),
             );
+            if (!mounted) return;
+            Navigator.pop(context);
           } else {
             // ── HTTP 200 but logical failure ──
             final message = responseData["message"] ?? "Operation failed";
             if (!mounted) return;
-            ScaffoldMessenger.of(context).showSnackBar(
-              SnackBar(
-                content: Text(message.tr(args: [message])), // or just message
-                backgroundColor: Colors.orange.shade800,
-                duration: const Duration(seconds: 4),
-              ),
+            await showAppMessageDialog(
+              context,
+              message: message.tr(args: [message]),
+              isError: true,
             );
           }
         } catch (parseError) {
@@ -378,11 +366,10 @@ class _ListMyMachineryPageState extends State<ListMyMachineryPage> {
     } catch (e) {
       debugPrint("Submit error: $e");
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text("Failed to add machinery. Please try again.".tr()),
-          backgroundColor: Colors.red,
-        ),
+      await showAppMessageDialog(
+        context,
+        message: "Failed to add machinery. Please try again.".tr(),
+        isError: true,
       );
     } finally {
       if (mounted) {

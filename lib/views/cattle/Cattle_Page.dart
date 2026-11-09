@@ -1,5 +1,6 @@
 import 'dart:convert';
 import 'package:flutter/material.dart';
+import 'package:easy_localization/easy_localization.dart';
 import 'package:http/http.dart' as http;
 import 'CattleDetailsPage.dart';
 
@@ -108,7 +109,7 @@ class _CattlePageState extends State<CattlePage> {
             mainAxisSize: MainAxisSize.min,
             children: [
               Text(
-                'Filter',
+                'Filter'.tr(),
                 style: TextStyle(
                   fontWeight: FontWeight.bold,
                   fontSize: 18,
@@ -116,7 +117,7 @@ class _CattlePageState extends State<CattlePage> {
               ),
               SizedBox(height: 10),
               RadioListTile<String>(
-                title: Text('Price: Low to High'),
+                title: Text('Price_Low_to_High'.tr()),
                 value: 'Price: Low to High',
                 groupValue: selectedFilter,
                 onChanged: (value) {
@@ -125,7 +126,7 @@ class _CattlePageState extends State<CattlePage> {
                 },
               ),
               RadioListTile<String>(
-                title: Text('Price: High to Low'),
+                title: Text('Price_High_to_Low'.tr()),
                 value: 'Price: High to Low',
                 groupValue: selectedFilter,
                 onChanged: (value) {
@@ -152,7 +153,7 @@ class _CattlePageState extends State<CattlePage> {
             child: TextField(
               controller: searchController,
               decoration: InputDecoration(
-                hintText: "Search Cattle",
+                hintText: tr("Search_Cattle"),
                 hintStyle: TextStyle(color: Colors.white),
                 filled: true,
                 fillColor: Colors.white.withOpacity(0.3),
@@ -193,7 +194,7 @@ class _CattlePageState extends State<CattlePage> {
             SizedBox(height: 10),
             ElevatedButton(
               onPressed: fetchCattlePosts,
-              child: Text('Retry'),
+              child: Text('retry'.tr()),
             ),
           ],
         ),

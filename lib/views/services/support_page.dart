@@ -5,6 +5,7 @@ import 'package:easy_localization/easy_localization.dart';
 import 'package:lottie/lottie.dart';
 import '../services/user_session.dart';
 import 'package:font_awesome_flutter/font_awesome_flutter.dart';
+import '../../src/shared/presentation/widgets/app_message_dialog.dart';
 
 class SupportPage extends StatefulWidget {
   const SupportPage({super.key});
@@ -45,7 +46,7 @@ class _SupportPageState extends State<SupportPage>
   Future<void> _makeCall() async {
     final Uri uri = Uri(scheme: 'tel', path: _callNumber);
     if (!await launchUrl(uri, mode: LaunchMode.externalApplication)) {
-      _showSnackBar("Could not open phone dialer");
+      _showSnackBar(tr("Could_not_open_phone_dialer"));
     }
   }
 
@@ -56,14 +57,12 @@ class _SupportPageState extends State<SupportPage>
     if (await canLaunchUrl(uri)) {
       await launchUrl(uri, mode: LaunchMode.externalApplication);
     } else {
-      _showSnackBar("WhatsApp not installed or number invalid");
+      _showSnackBar(tr("WhatsApp_not_installed_or_number_invalid"));
     }
   }
 
   void _showSnackBar(String message) {
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text(message), duration: const Duration(seconds: 3)),
-    );
+    showAppMessageDialog(context, message: message, isError: true);
   }
 
   String _formatDisplayNumber(String international) {

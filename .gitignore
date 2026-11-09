@@ -39,3 +39,17 @@ google-services.json
 
 #flutter dependency lock file
 pubspec.lock
+
+# Reels admin tooling (tool/) — Node deps, one-time migration seed data,
+# and Firebase service account keys. None of this ships with the app and
+# none of it belongs in git (the seed file alone is the old hardcoded
+# 1800+ clip list in JSON form — see reel_widgets.dart's history for why
+# that moved out of source).
+tool/node_modules/
+tool/.reels_migration_seed.json
+tool/*serviceAccount*.json
+tool/*.key.json
+tool/.youtube_key
+tool/.admin_api_key
+tool/fetch_log.txt
+tool/flagged_off_topic.json

@@ -8,6 +8,7 @@ import 'package:url_launcher/url_launcher.dart';
 
 import '../services/user_session.dart';
 import '../services/api_config.dart';
+import '../../src/shared/presentation/widgets/app_message_dialog.dart';
 
 class OrderDetailPage extends StatefulWidget {
   final Map<String, dynamic> order;
@@ -173,9 +174,8 @@ class _OrderDetailPageState extends State<OrderDetailPage> {
         mongoId?.isNotEmpty == true ? mongoId : fallbackOrderId;
 
     if (orderIdentifier == null || orderIdentifier.isEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text("Missing order identifier")),
-      );
+      showAppMessageDialog(context,
+          message: tr("Missing_order_identifier"), isError: true);
       return;
     }
 
@@ -201,27 +201,19 @@ class _OrderDetailPageState extends State<OrderDetailPage> {
 
       if (response.statusCode == 200 && json['status'] == 'success') {
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text("Retry request sent successfully"),
+          SnackBar(
+            content: Text(tr("Retry_request_sent_successfully")),
             backgroundColor: Colors.green,
           ),
         );
         Navigator.pop(context, true);
       } else {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(json['message'] ?? "Retry failed"),
-            backgroundColor: Colors.red,
-          ),
-        );
+        showAppMessageDialog(context,
+            message: json['message'] ?? tr("Retry_failed"), isError: true);
       }
     } catch (e) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text("Network error: $e"),
-          backgroundColor: Colors.red,
-        ),
-      );
+      showAppMessageDialog(context,
+          message: "${tr('Network_error')}: $e", isError: true);
     } finally {
       if (mounted) {
         setState(() => _isRetrying = false);
@@ -236,11 +228,8 @@ Future<void> _cancelOrder() async {
       widget.order['requestId'];
 
   if (requestId == null || requestId.toString().isEmpty) {
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(
-        content: Text("Request ID not found"),
-      ),
-    );
+    showAppMessageDialog(context,
+        message: tr("Request_ID_not_found"), isError: true);
     return;
   }
 
@@ -262,30 +251,21 @@ Future<void> _cancelOrder() async {
     if (response.statusCode == 200 &&
         data["status"] == "success") {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text("Order cancelled successfully"),
+        SnackBar(
+          content: Text(tr("Order_cancelled_successfully")),
           backgroundColor: Colors.green,
         ),
       );
 
       Navigator.pop(context, true);
     } else {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(
-            data["message"] ?? "Failed to cancel order",
-          ),
-          backgroundColor: Colors.red,
-        ),
-      );
+      showAppMessageDialog(context,
+          message: data["message"] ?? tr("Failed_to_cancel_order"),
+          isError: true);
     }
   } catch (e) {
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text("Error: $e"),
-        backgroundColor: Colors.red,
-      ),
-    );
+    showAppMessageDialog(context,
+        message: "${tr('Error')}: $e", isError: true);
   }
 }
 
@@ -305,7 +285,7 @@ Future<void> _cancelOrder() async {
   @override
   Widget build(BuildContext context) {
     final orderId = widget.order['orderId'] ?? 'N/A'.tr();
-    final owner = widget.order['full_name'] ?? 'Unknown';
+    final owner = widget.order['full_name'] ?? tr('Unknown');
     final phone = widget.order['phone'] ?? 'Not Available';
     final status = widget.order['status'] ?? '';
     final bookedDate = widget.order['booked'] ?? '';

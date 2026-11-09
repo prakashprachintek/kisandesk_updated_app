@@ -1,8 +1,10 @@
 import 'package:flutter/material.dart';
+import 'package:easy_localization/easy_localization.dart';
 import 'package:http/http.dart' as http;
 import 'package:mainproject1/views/other/add_page.dart';
 import 'package:share_plus/share_plus.dart';
 import 'dart:convert';
+import '../../src/shared/presentation/widgets/app_message_dialog.dart';
 
 class MyPostPage extends StatefulWidget {
   final Map<String, dynamic> userData;
@@ -54,25 +56,26 @@ class _MyPostPageState extends State<MyPostPage> {
           setState(() {
             isLoading = false; // Stop loading if no data
           });
-          ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(content: Text('No data found. Please try again later.')),
-          );
+          showAppMessageDialog(context,
+              message: tr('No_data_found_Please_try_again_later'),
+              isError: true);
         }
       } else {
         setState(() {
           isLoading = false; // Stop loading on error
         });
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Failed to load posts. Status code: ${response.statusCode}')),
-        );
+        showAppMessageDialog(context,
+            message:
+                "${tr('Failed_to_load_posts_Status_code')}: ${response.statusCode}",
+            isError: true);
       }
     } catch (error) {
       setState(() {
         isLoading = false; // Stop loading on network error
       });
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Network error. Please check your connection.')),
-      );
+      showAppMessageDialog(context,
+          message: tr('Network_error_Please_check_your_connection'),
+          isError: true);
     }
   }
 

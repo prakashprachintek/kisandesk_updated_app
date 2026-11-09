@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:easy_localization/easy_localization.dart';
 import 'package:http/http.dart' as http;
 import 'package:share_plus/share_plus.dart';
 import 'dart:convert';
@@ -132,7 +133,7 @@ class TransactionDetailPage extends StatelessWidget {
     final farmer = transaction['farmerDetails'][0];
     return Scaffold(
       appBar: AppBar(
-        title: Text('Transaction Details'),
+        title: Text('Transaction_Details'.tr()),
         backgroundColor: Color(0xFF00AD83),
       ),
       body: Padding(

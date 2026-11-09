@@ -6,6 +6,7 @@ import 'package:http/http.dart' as http;
 import '../posts/PostDetailsPage.dart';
 import '../services/user_session.dart';
 import '../services/api_config.dart';
+import '../../src/shared/presentation/widgets/app_message_dialog.dart';
 
 /// A dashboard page that exclusively displays Labour Requests.
 class LabourDashboardPage extends StatefulWidget {
@@ -92,9 +93,7 @@ class _LabourRequestsTabState extends State<LabourRequestsTab> {
     setState(() {
       _isLoading = false;
     });
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text(errorMessage)),
-    );
+    showAppMessageDialog(context, message: errorMessage, isError: true);
   }
 
   Widget _buildLoadingIndicator() {
@@ -187,11 +186,11 @@ class _DashboardTabbedPageState extends State<DashboardTabbedPage> {
       length: 2, // Two tabs: Labour Requests and Market Posts
       child: Scaffold(
         appBar: AppBar(
-          title: Text("Dashboard"),
+          title: Text("Dashboard").tr(),
           bottom: TabBar(
             tabs: [
-              Tab(text: "Labour Requests"),
-              Tab(text: "Market Posts"),
+              Tab(text: "Labour_Requests".tr()),
+              Tab(text: "Market_Posts".tr()),
             ],
           ),
         ),
@@ -264,9 +263,7 @@ class _LabourRequestsTabState extends State<LabourRequestsTab> {
     setState(() {
       _isLoading = false;
     });
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text(errorMessage)),
-    );
+    showAppMessageDialog(context, message: errorMessage, isError: true);
   }
 
   Widget _buildLoadingIndicator() {
@@ -350,7 +347,7 @@ class MarketPostsTab extends StatelessWidget {
         Map<dynamic, dynamic>? data =
         snapshot.data!.snapshot.value as Map?;
         if (data == null) {
-          return Center(child: Text("No posts found."));
+          return Center(child: Text("No_posts_found").tr());
         }
         List<Map<String, dynamic>> posts = data.values
             .map((e) => Map<String, dynamic>.from(e))

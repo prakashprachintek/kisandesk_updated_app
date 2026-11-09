@@ -295,7 +295,7 @@ class _MandiRatesPageState extends State<MandiRatesPage>
                     child: IconButton(
                       icon: const Icon(Icons.filter_list, color: Colors.white),
                       onPressed: _showFilterBottomSheet,
-                      tooltip: "Open Filters",
+                      tooltip: "Open_Filters".tr(),
                     ),
                   ),
                 ],

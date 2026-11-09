@@ -1,14 +1,16 @@
+import 'dart:async';
 
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
-import 'package:mainproject1/views/fertilizers/fertilizer_delivery_requests_screen.dart';
 import '../services/user_session.dart';
 import 'fertilizer_model.dart';
 import 'fertilizer_api_service.dart';
 import 'fertilizer_details_screen.dart';
+import 'fertilizer_ui.dart';
 import 'my_fertilizer_orders_screen.dart';
 import 'cart_screen.dart';
 import 'cart_service.dart';
+import '../../src/shared/presentation/widgets/app_message_dialog.dart';
 
 import 'package:speech_to_text/speech_to_text.dart' as stt;
 
@@ -29,7 +31,6 @@ class _FertilizerListScreenState extends State<FertilizerListScreen> {
   Function(void Function())? _popupSetState;
   String _sortOrder = 'none';
   late String _farmerId;
-  late String _deliveryPartnerId;
 
   late stt.SpeechToText _speech;
   bool _isListening = false;
@@ -38,6 +39,7 @@ class _FertilizerListScreenState extends State<FertilizerListScreen> {
   final FocusNode _searchFocus = FocusNode();
 
   String _selectedCategory = "";
+  Timer? _searchDebounce;
 
   Map<String, int> _cartQuantities = {};
 
@@ -45,11 +47,18 @@ class _FertilizerListScreenState extends State<FertilizerListScreen> {
   void initState() {
     super.initState();
     _farmerId = UserSession.userId!;
-    _deliveryPartnerId = UserSession.userId!;
     _fertilizerFuture = FertilizerApiService().fetchFertilizers();
     _cartFuture = CartService().getCart()..then((_) => _loadCartQuantities());
 
     _speech = stt.SpeechToText();
+  }
+
+  @override
+  void dispose() {
+    _searchDebounce?.cancel();
+    _searchController.dispose();
+    _searchFocus.dispose();
+    super.dispose();
   }
 
   void _showVoicePopup() {
@@ -80,10 +89,10 @@ class _FertilizerListScreenState extends State<FertilizerListScreen> {
                           _filterFertilizers(_voiceText);
                         },
                       ),
-                      const Expanded(
+                      Expanded(
                         child: Text(
-                          "Listening...",
-                          style: TextStyle(
+                          "Listening...".tr(),
+                          style: const TextStyle(
                             fontSize: 18,
                             fontWeight: FontWeight.bold,
                           ),
@@ -98,9 +107,9 @@ class _FertilizerListScreenState extends State<FertilizerListScreen> {
 
                   const SizedBox(height: 20),
 
-                  // 🔥 LIVE TEXT DISPLAY
+                  // Live text display
                   Text(
-                    _voiceText.isEmpty ? "Speak now..." : _voiceText,
+                    _voiceText.isEmpty ? "Speak_now...".tr() : _voiceText,
                     textAlign: TextAlign.center,
                     style: TextStyle(
                       fontSize: 16,
@@ -117,20 +126,30 @@ class _FertilizerListScreenState extends State<FertilizerListScreen> {
     );
   }
 
+  // Keeps available/popular products at the top of the list and pushes
+  // out-of-stock products to the bottom, so shoppers see what they can
+  // actually buy first. Within each stock bucket, more-sold products
+  // (i.e. popular ones) rank higher.
+  List<Fertilizer> _withAvailabilityFirst(List<Fertilizer> list) {
+    final sorted = List<Fertilizer>.from(list);
+    sorted.sort((a, b) {
+      final aOut = a.availableQuantity <= 0;
+      final bOut = b.availableQuantity <= 0;
+      if (aOut != bOut) return aOut ? 1 : -1;
+      final soldA = int.tryParse(a.soldQuantity) ?? 0;
+      final soldB = int.tryParse(b.soldQuantity) ?? 0;
+      return soldB.compareTo(soldA);
+    });
+    return sorted;
+  }
+
   void _applyCategoryFilter() {
-    if (_selectedCategory.isEmpty) {
-      _filteredFertilizers = List.from(_fertilizers);
-    } else if (_selectedCategory == "popular") {
-      _filteredFertilizers = List.from(_fertilizers)
-        ..sort((a, b) {
-          final soldA = int.tryParse(a.soldQuantity) ?? 0;
-          final soldB = int.tryParse(b.soldQuantity) ?? 0;
-          return soldB.compareTo(soldA);
-        });
+    if (_selectedCategory.isEmpty || _selectedCategory == "popular") {
+      _filteredFertilizers = _withAvailabilityFirst(_fertilizers);
     } else {
-      _filteredFertilizers = _fertilizers.where((f) {
+      _filteredFertilizers = _withAvailabilityFirst(_fertilizers.where((f) {
         return f.category.toLowerCase() == _selectedCategory.toLowerCase();
-      }).toList();
+      }).toList());
     }
 
     _applySort();
@@ -143,7 +162,7 @@ class _FertilizerListScreenState extends State<FertilizerListScreen> {
     return ChoiceChip(
       label: Text(label),
       selected: selected,
-      selectedColor: const Color.fromARGB(255, 29, 108, 92),
+      selectedColor: kFertilizerBrandColor,
       backgroundColor: Colors.grey[200],
       labelStyle: TextStyle(
         color: selected ? Colors.white : Colors.black,
@@ -186,6 +205,8 @@ class _FertilizerListScreenState extends State<FertilizerListScreen> {
         temp.sort((a, b) => a.discountedPrice.compareTo(b.discountedPrice));
       } else if (_sortOrder == 'descending') {
         temp.sort((a, b) => b.discountedPrice.compareTo(a.discountedPrice));
+      } else {
+        temp = _withAvailabilityFirst(temp);
       }
 
       _filteredFertilizers = temp;
@@ -379,16 +400,6 @@ class _FertilizerListScreenState extends State<FertilizerListScreen> {
                       MyFertilizerOrdersScreen(farmerId: _farmerId)),
             ),
           ),
-          IconButton(
-            icon: const Icon(Icons.delivery_dining),
-            tooltip: 'Delivery Requests'.tr(),
-            onPressed: () => Navigator.push(
-              context,
-              MaterialPageRoute(
-                  builder: (_) => DeliveryRequestsScreen(
-                      deliveryPartnerId: _deliveryPartnerId)),
-            ),
-          )
         ],
       ),
       body: GestureDetector(
@@ -406,8 +417,11 @@ class _FertilizerListScreenState extends State<FertilizerListScreen> {
     focusNode: _searchFocus,
 
     onChanged: (value) {
-      _filterFertilizers(value);
-      setState(() {}); // refresh clear icon
+      setState(() {}); // refresh clear icon immediately
+      _searchDebounce?.cancel();
+      _searchDebounce = Timer(const Duration(milliseconds: 300), () {
+        _filterFertilizers(value);
+      });
     },
 
     decoration: InputDecoration(
@@ -422,6 +436,7 @@ class _FertilizerListScreenState extends State<FertilizerListScreen> {
             IconButton(
               icon: const Icon(Icons.close, color: Colors.black),
               onPressed: () {
+                _searchDebounce?.cancel();
                 _searchController.clear();
 
                 setState(() {
@@ -495,24 +510,18 @@ class _FertilizerListScreenState extends State<FertilizerListScreen> {
                   if (snapshot.connectionState == ConnectionState.waiting) {
                     return const Center(child: CircularProgressIndicator());
                   } else if (snapshot.hasError) {
-                    return Center(child: Text('Error: ${snapshot.error}'));
+                    return Center(child: Text("${'Error'.tr()}: ${snapshot.error}"));
                   } else if (!snapshot.hasData ||
                       snapshot.data!.results.isEmpty) {
-                    return const Center(child: Text('No fertilizers found'));
+                    return Center(child: const Text('No_fertilizers_found').tr());
                   }
 
                   _fertilizers = snapshot.data!.results;
-                  // REMOVE THIS ENTIRE BLOCK FROM FutureBuilder
-// _filteredFertilizers = _filteredFertilizers.isEmpty
-//     ? List.from(_fertilizers)
-//     : _filteredFertilizers;
-
-// REPLACE WITH THIS:
                   if (_filteredFertilizers.isEmpty &&
                       _searchQuery.isEmpty &&
                       _selectedCategory.isEmpty &&
                       _sortOrder == 'none') {
-                    _filteredFertilizers = List.from(_fertilizers);
+                    _filteredFertilizers = _withAvailabilityFirst(_fertilizers);
                   }
 
                   return ListView.builder(
@@ -535,38 +544,17 @@ class _FertilizerListScreenState extends State<FertilizerListScreen> {
                           elevation: 4,
                           margin: const EdgeInsets.symmetric(vertical: 8),
                           shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(12)),
+                              borderRadius: BorderRadius.circular(
+                                  kFertilizerCardRadius)),
                           child: DecoratedBox(
-                            decoration: BoxDecoration(
-                              gradient: const LinearGradient(
-                                begin: Alignment.topLeft,
-                                end: Alignment.bottomRight,
-                                colors: [
-                                  Colors.white,
-                                  Color.fromARGB(215, 223, 241, 223),
-                                ],
-                              ),
-                              borderRadius: BorderRadius.circular(12),
-                            ),
+                            decoration: fertilizerCardGradientDecoration(),
                             child: Row(
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
-                                ClipRRect(
-                                  borderRadius: const BorderRadius.horizontal(
-                                      left: Radius.circular(12)),
-                                  child: SizedBox(
-                                    width: 120,
-                                    height: 200,
-                                    child: Image.network(
-                                      f.images.isNotEmpty
-                                          ? f.images[0].url
-                                          : '',
-                                      fit: BoxFit.contain,
-                                      errorBuilder: (_, __, ___) => const Icon(
-                                          Icons.image_not_supported,
-                                          size: 40),
-                                    ),
-                                  ),
+                                FertilizerProductImage(
+                                  images: f.images,
+                                  size: 120,
+                                  borderRadius: 0,
                                 ),
                                 Expanded(
                                   child: Padding(
@@ -577,75 +565,34 @@ class _FertilizerListScreenState extends State<FertilizerListScreen> {
                                       children: [
                                         Text(
                                           f.productName,
-                                          style: const TextStyle(
-                                              fontSize: 20,
-                                              fontWeight: FontWeight.bold),
+                                          style: FertilizerTextStyles.cardTitle,
                                           maxLines: 2,
                                           overflow: TextOverflow.ellipsis,
+                                        ),
+                                        const SizedBox(height: 6),
+                                        FertilizerPriceRow(
+                                          sellPrice: f.discountedPrice,
+                                          mrpPrice: f.mrp,
+                                          discountLabel: f.specialDiscount,
                                         ),
                                         const SizedBox(height: 4),
                                         Row(
                                           children: [
                                             Text(
-                                              '₹${f.discountedPrice.toStringAsFixed(0)}',
-                                              style: const TextStyle(
-                                                  fontSize: 18,
-                                                  color: Colors.green,
-                                                  fontWeight: FontWeight.bold),
-                                            ),
-                                            const SizedBox(width: 10),
-                                            if (f.specialDiscount != '0%')
-                                              Container(
-                                                padding:
-                                                    const EdgeInsets.symmetric(
-                                                        horizontal: 6,
-                                                        vertical: 2),
-                                                decoration: BoxDecoration(
-                                                  color: Colors.orange.shade100,
-                                                  borderRadius:
-                                                      BorderRadius.circular(6),
-                                                ),
-                                                child: Text(
-                                                  '${f.specialDiscount} OFF',
-                                                  style: const TextStyle(
-                                                      color: Colors.orange,
-                                                      fontWeight:
-                                                          FontWeight.bold),
-                                                ),
-                                              ),
-                                          ],
-                                        ),
-                                        Row(
-                                          children: [
-                                            const Text('M.R.P',
-                                                style: TextStyle(
-                                                    fontSize: 14,
-                                                    color: Colors.grey)),
-                                            const SizedBox(width: 8),
-                                            Text(
-                                              '₹${f.mrpPrice}',
-                                              style: const TextStyle(
-                                                  fontSize: 14,
-                                                  color: Colors.grey,
-                                                  decoration: TextDecoration
-                                                      .lineThrough),
-                                            ),
-                                          ],
-                                        ),
-                                        Row(
-                                          children: [
-                                            Text(
                                               f.unit,
-                                              style: const TextStyle(
-                                                  fontSize: 12,
-                                                  color: Colors.grey),
+                                              style: FertilizerTextStyles
+                                                  .caption,
                                             ),
                                             const Spacer(),
                                             if (f.availableStock <= 20)
                                               Text(
                                                 f.availableStock <= 0
                                                     ? 'Out_of_stock'.tr()
-                                                    : 'Only ${f.availableStock} left',
+                                                    : 'Only_X_left'.tr(
+                                                        namedArgs: {
+                                                          'count':
+                                                              '${f.availableStock}'
+                                                        }),
                                                 style: TextStyle(
                                                   fontSize: 11,
                                                   color: f.availableStock <= 0
@@ -658,7 +605,7 @@ class _FertilizerListScreenState extends State<FertilizerListScreen> {
                                         ),
                                         const SizedBox(height: 12),
 
-// MAIN BUTTON LOGIC
+                                        // Main action buttons
                                         if (isOutOfStock)
                                           SizedBox(
                                             width: double.infinity,
@@ -692,27 +639,26 @@ class _FertilizerListScreenState extends State<FertilizerListScreen> {
                                                         ScaffoldMessenger.of(
                                                                 context)
                                                             .showSnackBar(
-                                                          const SnackBar(
+                                                          SnackBar(
                                                             content: Text(
-                                                                'Added to cart ✓'),
+                                                                'Added_to_cart'
+                                                                    .tr()),
                                                             backgroundColor:
                                                                 Colors.green,
-                                                            duration: Duration(
-                                                                seconds: 1),
+                                                            duration:
+                                                                const Duration(
+                                                                    seconds:
+                                                                        1),
                                                           ),
                                                         );
                                                       }
                                                     } catch (e) {
                                                       if (mounted) {
-                                                        ScaffoldMessenger.of(
-                                                                context)
-                                                            .showSnackBar(
-                                                          SnackBar(
-                                                              content: Text(
-                                                                  'Failed: $e'),
-                                                              backgroundColor:
-                                                                  Colors.red),
-                                                        );
+                                                        showAppMessageDialog(
+                                                            context,
+                                                            message:
+                                                                "${tr('Failed')}: $e",
+                                                            isError: true);
                                                       }
                                                     }
                                                   },
@@ -725,8 +671,7 @@ class _FertilizerListScreenState extends State<FertilizerListScreen> {
                                                   style:
                                                       ElevatedButton.styleFrom(
                                                     backgroundColor:
-                                                        const Color.fromARGB(
-                                                            255, 29, 108, 92),
+                                                        kFertilizerBrandColor,
                                                     foregroundColor:
                                                         Colors.white,
                                                     padding: const EdgeInsets
@@ -784,20 +729,18 @@ class _FertilizerListScreenState extends State<FertilizerListScreen> {
                                             ],
                                           )
                                         else
-                                          // ALREADY IN CART → Full-width quantity control (unchanged, perfect)
+                                          // Already in cart — full-width quantity stepper
                                           Container(
                                             width: double.infinity,
                                             padding: const EdgeInsets.symmetric(
                                                 horizontal: 12, vertical: 6),
                                             decoration: BoxDecoration(
-                                              color: const Color.fromARGB(
-                                                      255, 29, 108, 92)
+                                              color: kFertilizerBrandColor
                                                   .withOpacity(0.1),
                                               borderRadius:
                                                   BorderRadius.circular(10),
                                               border: Border.all(
-                                                  color: const Color.fromARGB(
-                                                      255, 29, 108, 92)),
+                                                  color: kFertilizerBrandColor),
                                             ),
                                             child: Row(
                                               mainAxisAlignment:

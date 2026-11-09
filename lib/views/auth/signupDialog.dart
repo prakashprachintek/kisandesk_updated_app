@@ -5,6 +5,7 @@ import 'dart:convert';
 import 'package:flutter/services.dart' show rootBundle;
 import '../services/api_config.dart';
 import 'OTPVerificationScreen.dart';
+import '../../src/shared/presentation/widgets/app_message_dialog.dart';
 
 Future<Map<String, dynamic>> loadLocationJson() async {
   final String jsonString =
@@ -417,25 +418,20 @@ Future<void> showSignupDialog(BuildContext context, String phone) async {
                             ),
                           );
                         } else {
-                          ScaffoldMessenger.of(context).showSnackBar(
-                            SnackBar(
-                              content: Text(generateOtpData["message"] ??
-                                  tr("Failed_to_generate_OTP")),
-                            ),
-                          );
+                          showAppMessageDialog(context,
+                              message: generateOtpData["message"] ??
+                                  tr("Failed_to_generate_OTP"),
+                              isError: true);
                         }
                       } else {
-                        ScaffoldMessenger.of(context).showSnackBar(
-                          SnackBar(
-                            content: Text(userInsertData["message"] ??
-                                tr("Registration_failed")),
-                          ),
-                        );
+                        showAppMessageDialog(context,
+                            message: userInsertData["message"] ??
+                                tr("Registration_failed"),
+                            isError: true);
                       }
                     } catch (e) {
-                      ScaffoldMessenger.of(context).showSnackBar(
-                        SnackBar(content: Text(tr("Error: $e"))),
-                      );
+                      showAppMessageDialog(context,
+                          message: "${tr('Error')}: $e", isError: true);
                     } finally {
                       setState(() => isSubmitting = false);
                     }
@@ -719,17 +715,15 @@ Future<void> showSignupBottomSheet(BuildContext context, String phone) async {
                                       ),
                                     );
                                   } else {
-                                    ScaffoldMessenger.of(context).showSnackBar(
-                                      SnackBar(
-                                        content: Text(data["message"] ??
-                                            tr("Registration_failed")),
-                                      ),
-                                    );
+                                    showAppMessageDialog(context,
+                                        message: data["message"] ??
+                                            tr("Registration_failed"),
+                                        isError: true);
                                   }
                                 } catch (e) {
-                                  ScaffoldMessenger.of(context).showSnackBar(
-                                    SnackBar(content: Text(tr("Error: $e"))),
-                                  );
+                                  showAppMessageDialog(context,
+                                      message: "${tr('Error')}: $e",
+                                      isError: true);
                                 } finally {
                                   setState(() => isSubmitting = false);
                                 }

@@ -1,12 +1,14 @@
 // lib/views/fertilizers/fertilizer_api_service.dart
 import 'dart:convert';
+import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
 import 'package:mainproject1/views/fertilizers/fertilizer_offer_model.dart';
 import 'package:mainproject1/views/services/user_session.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../services/api_config.dart';
 import 'fertilizer_model.dart';
-import 'package:shared_preferences/shared_preferences.dart';
+
+const _kApiTimeout = Duration(seconds: 15);
 
 class FertilizerApiService {
   static const String _fetchFertilizerUrl =
@@ -30,7 +32,7 @@ class FertilizerApiService {
         body: jsonEncode({
           "userId": UserSession.userId,
         }),
-        );
+      ).timeout(_kApiTimeout);
       if (response.statusCode == 200) {
         final Map<String, dynamic> json = jsonDecode(response.body);
 
@@ -55,7 +57,7 @@ class FertilizerApiService {
         Uri.parse(_fetchOrdersUrl),
         headers: {'Content-Type': 'application/json'},
         body: jsonEncode({'farmerId': farmerId}),
-      );
+      ).timeout(_kApiTimeout);
       if (response.statusCode == 200) {
         final Map<String, dynamic> json = jsonDecode(response.body);
         return RichFertilizerOrderResponse.fromJson(json);
@@ -84,7 +86,7 @@ class FertilizerApiService {
           'Payment_mode': 'cash on delivery',
           'deliveryAddress': address,
         }),
-      );
+      ).timeout(_kApiTimeout);
       if (response.statusCode == 200) {
         return jsonDecode(response.body) as Map<String, dynamic>;
       } else {
@@ -110,17 +112,12 @@ class FertilizerApiService {
       "userId": userId,
     };
 
-    print("Request Body: ${jsonEncode(body)}");
-
     try {
       final response = await http.post(
         Uri.parse(_addRatingUrl),
         headers: {'Content-Type': 'application/json'},
         body: jsonEncode(body),
-      );
-
-      print('Status: ${response.statusCode}');
-      print('Body: ${response.body}');
+      ).timeout(_kApiTimeout);
 
       if (response.statusCode == 200) {
         return jsonDecode(response.body);
@@ -128,7 +125,7 @@ class FertilizerApiService {
         throw Exception('Server returned ${response.statusCode}');
       }
     } catch (e) {
-      print('Review Error: $e');
+      debugPrint('addRating error: $e');
       rethrow;
     }
   }
@@ -142,18 +139,18 @@ class FertilizerApiService {
         Uri.parse(url),
         headers: {'Content-Type': 'application/json'},
         body: jsonEncode({'type': 'fertilizer-offers'}),
-      );
+      ).timeout(_kApiTimeout);
 
       if (response.statusCode == 200) {
         final jsonData = jsonDecode(response.body);
         final offerResponse = OfferResponse.fromJson(jsonData);
         return offerResponse.offers;
       } else {
-        print('Failed to load offers: ${response.statusCode}');
+        debugPrint('Failed to load offers: ${response.statusCode}');
         return [];
       }
     } catch (e) {
-      print('Error fetching offers: $e');
+      debugPrint('Error fetching offers: $e');
       return [];
     }
   }
@@ -169,14 +166,18 @@ class FertilizerApiService {
         body: jsonEncode({
           'orderId': orderId,
         }),
-      );
-
-      final Map<String, dynamic> jsonResponse = jsonDecode(response.body);
+      ).timeout(_kApiTimeout);
 
       if (response.statusCode == 200) {
-        return jsonResponse; // Usually { "status": "success", "message": "..." }
+        return jsonDecode(response.body)
+            as Map<String, dynamic>; // { "status": "success", "message": "..." }
       } else {
-        throw Exception(jsonResponse['message'] ?? 'Failed to cancel order');
+        String? message;
+        try {
+          message = (jsonDecode(response.body)
+              as Map<String, dynamic>)['message'] as String?;
+        } catch (_) {}
+        throw Exception(message ?? 'Failed to cancel order');
       }
     } catch (e) {
       throw Exception('Error cancelling order: $e');
@@ -194,7 +195,7 @@ class FertilizerApiService {
           'isDeliveryPartner': 'true', // string, not boolean!
           'assignee': deliveryPartnerId,
         }),
-      );
+      ).timeout(_kApiTimeout);
 
       if (response.statusCode == 200) {
         final Map<String, dynamic> json = jsonDecode(response.body);
@@ -230,16 +231,18 @@ class FertilizerApiService {
         body: jsonEncode({
           'orderId': orderId,
         }),
-      );
-
-      final Map<String, dynamic> jsonResponse = jsonDecode(response.body);
+      ).timeout(_kApiTimeout);
 
       if (response.statusCode == 200) {
-        // Success
-        return jsonResponse; // e.g., { "status": "success", "message": "Order marked as delivered" }
+        return jsonDecode(response.body)
+            as Map<String, dynamic>; // { "status": "success", "message": "..." }
       } else {
-        throw Exception(
-            jsonResponse['message'] ?? 'Failed to mark as delivered');
+        String? message;
+        try {
+          message = (jsonDecode(response.body)
+              as Map<String, dynamic>)['message'] as String?;
+        } catch (_) {}
+        throw Exception(message ?? 'Failed to mark as delivered');
       }
     } catch (e) {
       throw Exception('Error marking order as delivered: $e');

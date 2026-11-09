@@ -1,6 +1,7 @@
 // lib/services/version_control_service.dart
 import 'dart:convert';
 
+import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 import 'package:http/http.dart' as http;
 import 'package:mainproject1/src/core/constant/local_db_constant.dart';
@@ -9,6 +10,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../main.dart';
 import 'api_config.dart';
+import '../../src/shared/presentation/widgets/app_message_dialog.dart';
 
 class VersionControlService {
   // -----------------------------------------------------------------
@@ -33,7 +35,8 @@ class VersionControlService {
       );
 
       if (response.statusCode != 200) {
-        _showSnackBar('Failed to fetch version info: ${response.statusCode}');
+        _showSnackBar(
+            "${tr('Failed_to_fetch_version_info')}: ${response.statusCode}");
         return;
       }
 
@@ -42,7 +45,7 @@ class VersionControlService {
       if (data['status'] != 'success' ||
           data['results'] is! List ||
           data['results'].isEmpty) {
-        _showSnackBar('Invalid API response structure');
+        _showSnackBar(tr('Invalid_API_response_structure'));
         return;
       }
 
@@ -76,7 +79,7 @@ class VersionControlService {
       }
     } catch (e) {
       debugPrint('Error checking app version: $e');
-      _showSnackBar('Network error while checking version');
+      _showSnackBar(tr('Network_error_while_checking_version'));
     }
   }
 
@@ -107,13 +110,13 @@ class VersionControlService {
       builder: (_) => WillPopScope(
         onWillPop: () async => false, // extra safety for Android back button
         child: AlertDialog(
-          title: const Text('Update Required'),
+          title: Text('Update_Required'.tr()),
           content: Text(
-              'Your app version is outdated. Please update to version $latestVersion to continue using the app.'),
+              "${tr('Your_app_version_is_outdated_Please_update_to_version')} $latestVersion ${tr('to_continue_using_the_app')}."),
           actions: [
             TextButton(
               onPressed: _launchStore,
-              child: Text('Update Now',
+              child: Text('Update_Now'.tr(),
                   style: TextStyle(
                       color: Color.fromARGB(255, 29, 108, 92),
                       fontWeight: FontWeight.bold)),
@@ -132,13 +135,13 @@ class VersionControlService {
       context: ctx,
       barrierDismissible: true,
       builder: (_) => AlertDialog(
-        title: const Text('New Version Available'),
+        title: Text('New_Version_Available'.tr()),
         content: Text(
-            'A new version ($latestVersion) is available. Would you like to update now?'),
+            "${tr('A_new_version')} ($latestVersion) ${tr('is_available_Would_you_like_to_update_now')}"),
         actions: [
           TextButton(
             onPressed: () => Navigator.of(ctx).pop(),
-            child: const Text('Later',
+            child: Text('Later'.tr(),
                 style: TextStyle(
                     color: Color.fromARGB(255, 29, 108, 92),
                     fontWeight: FontWeight.bold)),
@@ -148,7 +151,7 @@ class VersionControlService {
               _launchStore();
               Navigator.of(ctx).pop();
             },
-            child: const Text('Update Now',
+            child: Text('Update_Now'.tr(),
                 style: TextStyle(
                     color: Color.fromARGB(255, 29, 108, 92),
                     fontWeight: FontWeight.bold)),
@@ -164,9 +167,7 @@ class VersionControlService {
   static void _showSnackBar(String message) {
     final ctx = MyApp.navigatorKey.currentState?.overlay?.context;
     if (ctx == null) return;
-    ScaffoldMessenger.of(ctx).showSnackBar(
-      SnackBar(content: Text(message)),
-    );
+    showAppMessageDialog(ctx, message: message, isError: true);
   }
 
   // -----------------------------------------------------------------

@@ -1,12 +1,15 @@
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 import 'package:mainproject1/views/fertilizers/fertilizer_api_service.dart';
+import '../services/image_caching.dart';
 import '../services/user_session.dart';
 import 'fertilizer_model.dart';
 import 'cart_service.dart';
 import 'cart_screen.dart';
 import 'address_screen.dart';
+import 'fertilizer_ui.dart';
 import 'my_fertilizer_orders_screen.dart';
+import '../../src/shared/presentation/widgets/app_message_dialog.dart';
 
 class FertilizerDetailsScreen extends StatefulWidget {
   final Fertilizer fertilizer;
@@ -39,6 +42,23 @@ class _FertilizerDetailsScreenState extends State<FertilizerDetailsScreen> {
         _quantity = newQty;
       }
     });
+  }
+
+  Widget _qtyButton({required IconData icon, required VoidCallback? onTap}) {
+    return InkWell(
+      borderRadius: BorderRadius.circular(10),
+      onTap: onTap,
+      child: Container(
+        width: 36,
+        height: 50,
+        alignment: Alignment.center,
+        child: Icon(
+          icon,
+          size: 18,
+          color: onTap == null ? Colors.grey.shade400 : kFertilizerBrandColor,
+        ),
+      ),
+    );
   }
 
   //Page Controllers for images
@@ -129,9 +149,8 @@ class _FertilizerDetailsScreenState extends State<FertilizerDetailsScreen> {
 // Submit review API call
   Future<void> _submitReview() async {
     if (_reviewController.text.trim().isEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Please_write_a_review').tr()),
-      );
+      showAppMessageDialog(context,
+          message: 'Please_write_a_review'.tr(), isError: true);
       return;
     }
 
@@ -163,9 +182,8 @@ class _FertilizerDetailsScreenState extends State<FertilizerDetailsScreen> {
         throw Exception(response['message'] ?? 'Failed_to_submit'.tr());
       }
     } catch (e) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Error: $e')),
-      );
+      showAppMessageDialog(context,
+          message: "${tr('Error')}: $e", isError: true);
     } finally {
       setState(() => _isSubmittingReview = false);
     }
@@ -312,11 +330,13 @@ class _FertilizerDetailsScreenState extends State<FertilizerDetailsScreen> {
                     onPageChanged: (index) {
                       setState(() => _currentPage = index);
                     },
-                    itemBuilder: (context, index) => Image.network(
-                      f.images[index].url,
+                    itemBuilder: (context, index) => CachedImageWidget(
+                      imageUrl: f.images[index].url,
+                      width: double.infinity,
+                      height: 240,
                       fit: BoxFit.contain,
-                      errorBuilder: (_, __, ___) =>
-                          const Icon(Icons.error, size: 60),
+                      memCacheWidth:
+                          (MediaQuery.of(context).size.width * 2).round(),
                     ),
                   ),
 
@@ -389,13 +409,15 @@ class _FertilizerDetailsScreenState extends State<FertilizerDetailsScreen> {
                 children: [
                   Row(
                     children: [
-                      Text(f.productName,
-                          style: const TextStyle(
-                              fontSize: 24, fontWeight: FontWeight.bold)),
+                      Expanded(
+                        child: Text(f.productName,
+                            style: const TextStyle(
+                                fontSize: 22, fontWeight: FontWeight.bold)),
+                      ),
                       const SizedBox(width: 12),
-                      Text('${f.unit} Pack',
+                      Text('Unit_Pack'.tr(namedArgs: {'unit': f.unit}),
                           style: const TextStyle(
-                              fontSize: 16, fontWeight: FontWeight.bold)),
+                              fontSize: 15, fontWeight: FontWeight.w600)),
                     ],
                   ),
                   const SizedBox(height: 8),
@@ -416,170 +438,118 @@ class _FertilizerDetailsScreenState extends State<FertilizerDetailsScreen> {
                   const SizedBox(height: 12),
 
                   // Price Row
-                  Row(
-                    children: [
-                      if (f.mrp > f.sell)
-                        Text('M.R.P ',
-                            style: const TextStyle(
-                              fontSize: 18,
-                              color: Colors.grey,
-                            )),
-                      if (f.mrp > f.sell)
-                        Text('₹${f.mrp.toStringAsFixed(0)}',
-                            style: const TextStyle(
-                                fontSize: 18,
-                                color: Colors.grey,
-                                decoration: TextDecoration.lineThrough)),
-                      if (f.mrp > f.sell) const SizedBox(width: 10),
-                      Text('₹${f.discountedPrice.toStringAsFixed(0)}',
-                          style: const TextStyle(
-                              fontSize: 24,
-                              color: Colors.green,
-                              fontWeight: FontWeight.bold)),
-                      const Spacer(),
-                      if (f.discountPercent > 0)
-                        Container(
-                          padding: const EdgeInsets.symmetric(
-                              horizontal: 10, vertical: 6),
-                          decoration: BoxDecoration(
-                              color: Colors.orange.shade100,
-                              borderRadius: BorderRadius.circular(6)),
-                          child: Text('${f.specialDiscount} OFF',
-                              style: const TextStyle(
-                                  color: Colors.orange,
-                                  fontWeight: FontWeight.bold)),
-                        ),
-                    ],
+                  FertilizerPriceRow(
+                    sellPrice: f.discountedPrice,
+                    mrpPrice: f.mrp,
+                    discountLabel: f.specialDiscount,
                   ),
                   const SizedBox(height: 12),
-
-                  /*
-                  const SizedBox(height: 12),
-                  
-                  Row(
-                    children: [
-                      Icon(
-                        isOutOfStock
-                            ? Icons.error_outline
-                            : Icons.inventory_2_outlined,
-                        color: isOutOfStock ? Colors.red : Colors.green,
-                        size: 20,
-                      ),
-                      const SizedBox(width: 6),
-                      Text(
-                        isOutOfStock
-                            ? 'Out of Stock'
-                            : f.availableQuantity <= 20
-                                ? 'Only ${f.availableQuantity} left!'
-                                : 'In Stock • ${f.availableQuantity} available',
-                        style: TextStyle(
-                          fontSize: 14,
-                          color: isOutOfStock
-                              ? Colors.red
-                              : (f.availableQuantity <= 20
-                                  ? Colors.orange[700]
-                                  : Colors.green),
-                          fontWeight: FontWeight.w600,
-                        ),
-                      ),
-                    ],
-                  ),
-                  */
 
                   // QUANTITY + BUTTONS
                   Row(
                     children: [
                       Container(
+                        height: 52,
                         decoration: BoxDecoration(
-                            border: Border.all(color: Colors.grey.shade300),
-                            borderRadius: BorderRadius.circular(8)),
+                          color: kFertilizerBrandColor.withOpacity(0.06),
+                          borderRadius: BorderRadius.circular(12),
+                          border: Border.all(
+                              color: kFertilizerBrandColor.withOpacity(0.25)),
+                        ),
                         child: Row(
+                          mainAxisSize: MainAxisSize.min,
                           children: [
-                            IconButton(
-                                icon: const Icon(Icons.remove),
-                                onPressed: _quantity > 1
-                                    ? () => _updateQuantity(-1)
-                                    : null),
+                            _qtyButton(
+                              icon: Icons.remove,
+                              onTap: _quantity > 1
+                                  ? () => _updateQuantity(-1)
+                                  : null,
+                            ),
                             SizedBox(
-                              width: 40,
+                              width: 32,
                               child: Text('$_quantity',
                                   textAlign: TextAlign.center,
                                   style: const TextStyle(
                                       fontSize: 16,
                                       fontWeight: FontWeight.bold)),
                             ),
-                            IconButton(
-                                icon: const Icon(Icons.add),
-                                onPressed: _quantity < f.availableQuantity
-                                    ? () => _updateQuantity(1)
-                                    : null),
+                            _qtyButton(
+                              icon: Icons.add,
+                              onTap: _quantity < f.availableQuantity
+                                  ? () => _updateQuantity(1)
+                                  : null,
+                            ),
                           ],
                         ),
                       ),
-                      const SizedBox(width: 12),
+                      const SizedBox(width: 10),
                       Expanded(
-                        child: ElevatedButton(
+                        child: OutlinedButton.icon(
                           onPressed: isOutOfStock ? null : _addToCart,
-                          style: ElevatedButton.styleFrom(
-                            backgroundColor:
-                                const Color.fromARGB(255, 29, 108, 92),
-                            foregroundColor: Colors.white,
+                          icon: const Icon(Icons.shopping_cart_outlined,
+                              size: 18),
+                          label: Text('Add_to_Cart'.tr(),
+                              style: const TextStyle(
+                                  fontSize: 13.5, fontWeight: FontWeight.bold),
+                              overflow: TextOverflow.ellipsis),
+                          style: OutlinedButton.styleFrom(
+                            foregroundColor: kFertilizerBrandColor,
+                            side: BorderSide(
+                                color: kFertilizerBrandColor, width: 1.5),
                             minimumSize: const Size(0, 52),
                             shape: RoundedRectangleBorder(
-                                borderRadius: BorderRadius.circular(10)),
+                                borderRadius: BorderRadius.circular(12)),
                           ),
-                          child: const Text('Add_to_Cart',
-                              style: TextStyle(
-                                  fontSize: 14, fontWeight: FontWeight.bold)).tr(),
                         ),
                       ),
                       const SizedBox(width: 8),
                       Expanded(
-                        child: ElevatedButton(
+                        child: ElevatedButton.icon(
                           onPressed: isOutOfStock ? null : _buyNow,
+                          icon: const Icon(Icons.flash_on, size: 18),
+                          label: Text('Buy_Now'.tr(),
+                              style: const TextStyle(
+                                  fontSize: 13.5, fontWeight: FontWeight.bold),
+                              overflow: TextOverflow.ellipsis),
                           style: ElevatedButton.styleFrom(
-                            backgroundColor: Colors.orange.shade600,
+                            backgroundColor: Colors.orange.shade700,
                             foregroundColor: Colors.white,
                             minimumSize: const Size(0, 52),
+                            elevation: 2,
+                            shadowColor: Colors.orange.withOpacity(0.4),
                             shape: RoundedRectangleBorder(
-                                borderRadius: BorderRadius.circular(10)),
+                                borderRadius: BorderRadius.circular(12)),
                           ),
-                          child: const Text('Buy_Now',
-                              style: TextStyle(
-                                  fontSize: 14, fontWeight: FontWeight.bold)).tr(),
                         ),
                       ),
                     ],
                   ),
 
                   const SizedBox(height: 12),
-                  Text('Pack Size: ${f.unit}',
-                      style: const TextStyle(fontSize: 16)),
+                  Text('Pack_Size'.tr(namedArgs: {'unit': f.unit}),
+                      style: FertilizerTextStyles.body),
 
                   const SizedBox(height: 20),
 
                   // Product Details
                   if (details != null && details.content.trim().isNotEmpty) ...[
-                    const Text('Product_Details',
-                        style: TextStyle(
-                            fontSize: 18, fontWeight: FontWeight.bold)).tr(),
+                    Text('Product_Details'.tr(),
+                        style: FertilizerTextStyles.sectionTitle),
                     const SizedBox(height: 4),
                     Text(details.content,
                         style: const TextStyle(fontSize: 15, height: 1.5)),
                     const SizedBox(height: 20),
-                    const Text('Usage',
-                        style: TextStyle(
-                            fontSize: 18, fontWeight: FontWeight.bold)).tr(),
+                    Text('Usage'.tr(),
+                        style: FertilizerTextStyles.sectionTitle),
                     const SizedBox(height: 4),
                     Text(details.usage,
                         style: const TextStyle(fontSize: 15, height: 1.5)),
                     const SizedBox(height: 20),
                   ],
                   // Description
-                  if (description!.isNotEmpty) ...[
-                    const Text('description',
-                        style: TextStyle(
-                            fontSize: 18, fontWeight: FontWeight.bold)).tr(),
+                  if (description != null && description.isNotEmpty) ...[
+                    Text('description'.tr(),
+                        style: FertilizerTextStyles.sectionTitle),
                     const SizedBox(height: 4),
                     Text(description,
                         style: const TextStyle(fontSize: 15, height: 1.5)),
@@ -588,28 +558,19 @@ class _FertilizerDetailsScreenState extends State<FertilizerDetailsScreen> {
 
                   const SizedBox(height: 16),
 
-// Reviews Section
-                  if (reviews.isNotEmpty || true) ...[
-                    const SizedBox(height: 28),
+                  // Reviews Section
+                  const SizedBox(height: 28),
 
-                    // ──────────────────────────────
-                    // 1. CUSTOMER REVIEWS (No Container!)
-                    // ──────────────────────────────
-                    Padding(
-                      padding: const EdgeInsets.symmetric(horizontal: 0.2),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          // Title
-                          const Text(
-                            'Customer_Reviews',
-                            style: TextStyle(
-                              fontSize: 22,
-                              fontWeight: FontWeight.bold,
-                              color: Colors.black,
-                            ),
-                          ).tr(),
-                          const SizedBox(height: 18),
+                  // Customer reviews
+                  Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      // Title
+                      Text(
+                        'Customer_Reviews'.tr(),
+                        style: FertilizerTextStyles.sectionTitle,
+                      ),
+                      const SizedBox(height: 18),
 
                           // Average Rating + Distribution Bars
                           Row(
@@ -700,17 +661,18 @@ class _FertilizerDetailsScreenState extends State<FertilizerDetailsScreen> {
                             childrenPadding: EdgeInsets.zero,
                             backgroundColor: Colors.transparent,
                             title: Text(
-                              'Read all ${reviews.length} reviews',
+                              'Read_all_X_reviews'
+                                  .tr(namedArgs: {'count': '${reviews.length}'}),
                               style: const TextStyle(
                                 fontSize: 17,
                                 fontWeight: FontWeight.w600,
-                                color: Color.fromARGB(255, 29, 108, 92),
+                                color: kFertilizerBrandColor,
                               ),
                             ),
                             trailing: const Icon(
                                 Icons.keyboard_arrow_down_rounded,
                                 size: 28,
-                                color: Color.fromARGB(255, 29, 108, 92)),
+                                color: kFertilizerBrandColor),
                             children: [
                               const Divider(
                                   height: 32,
@@ -728,28 +690,22 @@ class _FertilizerDetailsScreenState extends State<FertilizerDetailsScreen> {
                           ),
                         ],
                       ),
-                    ),
 
-                    const SizedBox(height: 32),
+                  const SizedBox(height: 32),
 
-                    // ──────────────────────────────
-                    // 2. WRITE YOUR REVIEW (No Container!)
-                    // ──────────────────────────────
-                    Padding(
-                      padding: const EdgeInsets.symmetric(horizontal: 0.2),
-                      child: Column(
+                  // Write your review
+                  Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Row(
-                            children:  [
-                              Icon(Icons.rate_review_outlined,
+                            children: [
+                              const Icon(Icons.rate_review_outlined,
                                   color: Colors.green, size: 32),
-                              SizedBox(width: 12),
+                              const SizedBox(width: 12),
                               Text(
-                                'Write_Your_Review',
-                                style: TextStyle(
-                                    fontSize: 21, fontWeight: FontWeight.bold),
-                              ).tr(),
+                                'Write_Your_Review'.tr(),
+                                style: FertilizerTextStyles.sectionTitle,
+                              ),
                             ],
                           ),
                           const SizedBox(height: 20),
@@ -790,8 +746,7 @@ class _FertilizerDetailsScreenState extends State<FertilizerDetailsScreen> {
                               onPressed:
                                   _isSubmittingReview ? null : _submitReview,
                               style: ElevatedButton.styleFrom(
-                                backgroundColor:
-                                    const Color.fromARGB(255, 29, 108, 92),
+                                backgroundColor: kFertilizerBrandColor,
                                 shape: RoundedRectangleBorder(
                                     borderRadius: BorderRadius.circular(18)),
                                 elevation: 6,
@@ -802,18 +757,16 @@ class _FertilizerDetailsScreenState extends State<FertilizerDetailsScreen> {
                                       width: 26,
                                       child: CircularProgressIndicator(
                                           color: Colors.white, strokeWidth: 3))
-                                  : const Text('Submit_Review',
-                                      style: TextStyle(
+                                  : Text('Submit_Review'.tr(),
+                                      style: const TextStyle(
                                           fontSize: 18,
-                                          fontWeight: FontWeight.bold)).tr(),
+                                          fontWeight: FontWeight.bold)),
                             ),
                           ),
                         ],
                       ),
-                    ),
 
-                    const SizedBox(height: 40),
-                  ],
+                  const SizedBox(height: 40),
                   const SizedBox(height: 20),
                 ],
               ),

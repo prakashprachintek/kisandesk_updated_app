@@ -1,0 +1,38 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 260">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#F1F8E9"/>
+      <stop offset="1" stop-color="#C8E6C9"/>
+    </linearGradient>
+  </defs>
+  <rect width="400" height="260" fill="url(#bg)"/>
+  <rect y="222" width="400" height="38" fill="#A5D6A7"/>
+
+  <!-- Statement sheet -->
+  <rect x="84" y="28" width="232" height="198" rx="10" fill="#1B5E20"/>
+  <rect x="94" y="38" width="212" height="178" rx="6" fill="#FFFFFF"/>
+  <rect x="94" y="38" width="212" height="30" rx="6" fill="#2E7D32"/>
+  <rect x="108" y="49" width="70" height="8" rx="4" fill="#FFFFFF"/>
+  <rect x="228" y="49" width="30" height="8" rx="4" fill="#C8E6C9"/>
+  <rect x="266" y="49" width="30" height="8" rx="4" fill="#C8E6C9"/>
+
+  <!-- Rows: particulars, debit, credit -->
+  <g fill="#90A4AE">
+    <rect x="108" y="84" width="96" height="7" rx="3.5"/>
+    <rect x="108" y="112" width="84" height="7" rx="3.5"/>
+    <rect x="108" y="140" width="100" height="7" rx="3.5"/>
+    <rect x="108" y="168" width="76" height="7" rx="3.5"/>
+  </g>
+  <rect x="228" y="84" width="30" height="7" rx="3.5" fill="#EF5350"/>
+  <rect x="266" y="112" width="30" height="7" rx="3.5" fill="#43A047"/>
+  <rect x="228" y="140" width="30" height="7" rx="3.5" fill="#EF5350"/>
+  <rect x="266" y="168" width="30" height="7" rx="3.5" fill="#43A047"/>
+  <rect x="108" y="186" width="188" height="3" rx="1.5" fill="#455A64"/>
+  <rect x="108" y="196" width="60" height="8" rx="4" fill="#455A64"/>
+  <rect x="246" y="196" width="50" height="8" rx="4" fill="#2E7D32"/>
+
+  <!-- Coin -->
+  <circle cx="340" cy="190" r="30" fill="#F9A825"/>
+  <circle cx="340" cy="190" r="23" fill="#FFD54F"/>
+  <path d="M330 178 H350 M330 186 H350 M330 178 H337 Q346 178 346 186 Q346 194 335 194 L348 206" fill="none" stroke="#E65100" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>

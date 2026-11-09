@@ -2,13 +2,14 @@ import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import 'package:http/http.dart' as http;
-import 'package:mainproject1/views/home/HomePage.dart';
 import 'package:mainproject1/views/services/image_caching.dart';
 import 'dart:convert';
 
 import '../services/api_config.dart';
 import '../services/user_session.dart';
 import 'machinery_rent_page.dart';
+import 'orderTransactionTab.dart';
+import '../../src/shared/presentation/widgets/app_message_dialog.dart';
 
 class _SuccessPopupContent extends StatefulWidget {
   const _SuccessPopupContent();
@@ -108,7 +109,7 @@ class _SuccessPopupContentState extends State<_SuccessPopupContent>
                     Navigator.pushReplacement(
                       context,
                       MaterialPageRoute(
-                        builder: (_) => const HomePage(),
+                        builder: (_) => const Ordertransactiontab(),
                       ),
                     );
                   },
@@ -139,11 +140,16 @@ class _SuccessPopupContentState extends State<_SuccessPopupContent>
 
 class BookPage extends StatefulWidget {
   final String selectedMachine;
+  // English machinery-type name — always what's sent to the backend, even
+  // when [selectedMachine] is showing the Kannada display name, since the
+  // machine-availability search only recognizes the English identifier.
+  final String selectedMachineEnglish;
   final Map<String, dynamic> machineData;
 
   const BookPage({
     super.key,
     required this.selectedMachine,
+    required this.selectedMachineEnglish,
     required this.machineData,
   });
 
@@ -154,6 +160,10 @@ class BookPage extends StatefulWidget {
 class _BookPageState extends State<BookPage> {
   String? selectedMachinery;
   String? selectedWorkType;
+  // English work-type name for the booking API — kept alongside
+  // [selectedWorkType] (the localized display name) for the same reason
+  // [BookPage.selectedMachineEnglish] exists.
+  String? selectedWorkTypeEnglish;
   String? bookingDate;
 
   bool isVehicle = false;
@@ -180,7 +190,9 @@ class _BookPageState extends State<BookPage> {
 
     selectedMachinery = widget.selectedMachine;
 
-    final name = selectedMachinery!.toLowerCase();
+    // Detection must use the English name — the display name can be
+    // Kannada text, which "car"/"harvest" would never match.
+    final name = widget.selectedMachineEnglish.toLowerCase();
 
     isVehicle = name.contains("car") || name.contains("cruiser");
     isHarvest = name.contains("harwest") || name.contains("harvest");
@@ -276,7 +288,7 @@ class _BookPageState extends State<BookPage> {
 
     final payload = {
       "userId": UserSession.userId,
-      "machineryType": selectedMachinery!,
+      "machineryType": widget.selectedMachineEnglish,
       "workDate": bookingDate!,
       "description": descriptionController.text,
     };
@@ -295,7 +307,7 @@ class _BookPageState extends State<BookPage> {
     else if (isHarvest) {
       payload.addAll({
         "workInQuantity": "$quantity", // acres/packets
-        "workType": selectedWorkType!,
+        "workType": selectedWorkTypeEnglish!,
       });
     }
 
@@ -303,7 +315,7 @@ class _BookPageState extends State<BookPage> {
     else {
       payload.addAll({
         "workInQuantity": "$quantity hour",
-        "workType": selectedWorkType!,
+        "workType": selectedWorkTypeEnglish!,
       });
     }
 
@@ -319,14 +331,12 @@ class _BookPageState extends State<BookPage> {
       if (responseData["status"] == "success") {
         showSuccessPopup();
       } else {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(responseData["message"])),
-        );
+        showAppMessageDialog(context,
+            message: responseData["message"], isError: true);
       }
     } catch (e) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text("Error: $e")),
-      );
+      showAppMessageDialog(context,
+          message: "${tr('Error')}: $e", isError: true);
     }
 
     setState(() => isSubmitting = false);
@@ -464,10 +474,17 @@ class _BookPageState extends State<BookPage> {
               final name = isKannada
                   ? (w["type_in_kannada"] ?? w["type_in_english"])
                   : (w["type_in_english"] ?? w["type"]);
+              // Same split as the machinery name: the backend only
+              // recognizes the English work-type value.
+              final nameEnglish =
+                  (w["type_in_english"] ?? w["type"] ?? name).toString();
               final selected = selectedWorkType == name;
 
               return GestureDetector(
-                onTap: () => setState(() => selectedWorkType = name),
+                onTap: () => setState(() {
+                  selectedWorkType = name;
+                  selectedWorkTypeEnglish = nameEnglish;
+                }),
                 child: AnimatedContainer(
                   duration: const Duration(milliseconds: 300),
                   width: 140,
@@ -780,7 +797,7 @@ class _BookPageState extends State<BookPage> {
                     TextField(
                       controller: sourceController,
                       decoration: InputDecoration(
-                        hintText: "Source Location",
+                        hintText: tr("Source_Location"),
                         prefixIcon: const Icon(Icons.my_location),
                         filled: true,
                         fillColor: Colors.grey[100],
@@ -794,7 +811,7 @@ class _BookPageState extends State<BookPage> {
                     TextField(
                       controller: destinationController,
                       decoration: InputDecoration(
-                        hintText: "Destination Location",
+                        hintText: tr("Destination_Location"),
                         prefixIcon: const Icon(Icons.location_on),
                         filled: true,
                         fillColor: Colors.grey[100],

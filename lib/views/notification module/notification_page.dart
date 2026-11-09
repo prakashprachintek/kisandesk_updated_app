@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:easy_localization/easy_localization.dart';
 import 'package:http/http.dart' as http;
 import 'package:mainproject1/views/notification%20module/ringtone_service.dart';
 import 'dart:convert';
@@ -104,7 +105,7 @@ class _NotificationPageState extends State<NotificationPage> {
     return Scaffold(
       backgroundColor: Colors.grey.shade100,
       appBar: AppBar(
-        title: const Text("Request"),
+        title: const Text("Request").tr(),
         backgroundColor: const Color(0xFF2E7D67),
       ),
       body: Padding(
@@ -210,7 +211,7 @@ class _NotificationPageState extends State<NotificationPage> {
                       onPressed: () {
                         Navigator.pop(context);
                       },
-                      child: const Text("Ignore"),
+                      child: const Text("Ignore").tr(),
                     ),
                   ),
                   const SizedBox(width: 12),
@@ -221,7 +222,7 @@ class _NotificationPageState extends State<NotificationPage> {
                         padding: const EdgeInsets.symmetric(vertical: 14),
                       ),
                       onPressed: () => _action('accepted'),
-                      child: const Text("Accept"),
+                      child: const Text("Accept").tr(),
                     ),
                   ),
                 ],

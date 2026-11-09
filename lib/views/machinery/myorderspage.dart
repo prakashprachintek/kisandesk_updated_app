@@ -7,6 +7,7 @@ import 'package:url_launcher/url_launcher.dart';
 import '../services/user_session.dart';
 import '../services/api_config.dart';
 import 'order_detail_page.dart';
+import '../../src/shared/presentation/widgets/app_message_dialog.dart';
 
 class MyOrdersPage extends StatefulWidget {
   const MyOrdersPage({super.key});
@@ -156,27 +157,24 @@ class _MyOrdersPageState extends State<MyOrdersPage> {
           setState(() {
             _isLoading = false;
           });
-          ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(content: Text("Failed to fetch orders")),
-          );
+          showAppMessageDialog(context,
+              message: tr("Failed_to_fetch_orders"), isError: true);
         }
       } else {
         print("Failed to fetch orders. Status code: ${response.statusCode}");
         setState(() {
           _isLoading = false;
         });
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text("Failed to fetch orders")),
-        );
+        showAppMessageDialog(context,
+            message: tr("Failed_to_fetch_orders"), isError: true);
       }
     } catch (e) {
       print("Error fetching orders: $e");
       setState(() {
         _isLoading = false;
       });
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text("Error fetching orders: $e")),
-      );
+      showAppMessageDialog(context,
+          message: "${tr('Error_fetching_orders')}: $e", isError: true);
     }
   }
 
@@ -186,9 +184,9 @@ class _MyOrdersPageState extends State<MyOrdersPage> {
     if (await canLaunchUrl(phoneUri)) {
       await launchUrl(phoneUri);
     } else {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text("Cannot make call to $phoneNumber")),
-      );
+      showAppMessageDialog(context,
+          message: "${tr('Cannot_make_call_to')} $phoneNumber",
+          isError: true);
     }
   }
 

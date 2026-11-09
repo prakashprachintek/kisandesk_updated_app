@@ -3,9 +3,10 @@ import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 import 'package:http/http.dart' as http;
 import 'package:hive_flutter/hive_flutter.dart';
-import 'package:mainproject1/views/marketplace/mypostdetails.dart';
 import 'package:mainproject1/views/services/image_caching.dart';
 import '../services/api_config.dart';
+import '../services/user_session.dart';
+import '../other/add_page.dart';
 import 'Postdetailspage.dart';
 
 class MarketPage extends StatefulWidget {
@@ -387,26 +388,20 @@ class _MarketPageState extends State<MarketPage>
     }
   }
 
-  void _addNewPostInstantly(Map<String, dynamic> newPost) async {
-    setState(() {
-      originalMarketItems.insert(0, newPost);
-    });
+  Future<void> _handleAddPostTap() async {
+    final user = UserSession.user ?? {};
 
-    final cacheKey =
-        'data_${selectedCategory.isEmpty ? 'all' : selectedCategory}';
-    final timestampKey =
-        'last_updated${selectedCategory.isEmpty ? 'all' : selectedCategory}';
-
-    final cachedData = cacheBox.get(cacheKey, defaultValue: []);
-
-    if (cachedData is List) {
-      cachedData.insert(0, newPost);
-      await cacheBox.put(cacheKey, cachedData);
-      await cacheBox.put(timestampKey, DateTime.now().toString());
-    }
-    _performSearchAndFilter();
-
-    print('✅ New post added instantly + cached');
+    await Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (_) => AddMarketPostPage(
+          userData: user,
+          phoneNumber: (user['phone'] ?? '').toString(),
+          isUserExists: true,
+        ),
+      ),
+    );
+    _fetchMarketPosts();
   }
 
   void showFilterDialog(BuildContext context) async {
@@ -499,30 +494,14 @@ class _MarketPageState extends State<MarketPage>
         ],
       ),
 
-      // ---Button for My Posts ---
-      floatingActionButton: FloatingActionButton.extended(
-        onPressed: () async {
-          final newPost = await Navigator.push(
-            context,
-            MaterialPageRoute(
-              builder: (context) => const MyPostsPage(),
-            ),
-          );
-
-          if (newPost != null && newPost is Map<String, dynamic>) {
-            _addNewPostInstantly(newPost);
-          }
-        },
-        label: const Text(
-          'myPost',
-          style: TextStyle(fontWeight: FontWeight.bold),
-        ).tr(),
-        icon: const Icon(Icons.person),
+      // --- Button to add/upload a new post ---
+      floatingActionButton: FloatingActionButton(
+        onPressed: _handleAddPostTap,
+        tooltip: tr('Add_Post'),
         backgroundColor: const Color.fromARGB(255, 29, 108, 92),
         foregroundColor: Colors.white,
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(30),
-        ),
+        shape: const CircleBorder(),
+        child: const Icon(Icons.add, size: 30),
       ),
 
       body: Stack(

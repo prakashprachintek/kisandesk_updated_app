@@ -163,7 +163,7 @@ class _ListOfLaboursPageState extends State<ListOfLaboursPage> {
                   Row(
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
-                      const Text("Nearby Labours"),
+                      const Text("Nearby_Labours").tr(),
                       Switch(
                         value: filterNearby,
                         onChanged: (value) {
@@ -177,9 +177,9 @@ class _ListOfLaboursPageState extends State<ListOfLaboursPage> {
 
                   const SizedBox(height: 20),
 
-                  const Text(
-                    "Gender",
-                    style: TextStyle(fontWeight: FontWeight.bold),
+                  Text(
+                    "Gender".tr(),
+                    style: const TextStyle(fontWeight: FontWeight.bold),
                   ),
 
                   const SizedBox(height: 10),
@@ -187,7 +187,7 @@ class _ListOfLaboursPageState extends State<ListOfLaboursPage> {
                   Row(
                     children: [
                       ChoiceChip(
-                        label: const Text("All"),
+                        label: const Text("All").tr(),
                         selected: genderFilter == "All",
                         onSelected: (v) {
                           setModalState(() {
@@ -197,7 +197,7 @@ class _ListOfLaboursPageState extends State<ListOfLaboursPage> {
                       ),
                       const SizedBox(width: 10),
                       ChoiceChip(
-                        label: const Text("Male"),
+                        label: const Text("Male").tr(),
                         selected: genderFilter == "male",
                         onSelected: (v) {
                           setModalState(() {
@@ -207,7 +207,7 @@ class _ListOfLaboursPageState extends State<ListOfLaboursPage> {
                       ),
                       const SizedBox(width: 10),
                       ChoiceChip(
-                        label: const Text("Female"),
+                        label: const Text("Female").tr(),
                         selected: genderFilter == "female",
                         onSelected: (v) {
                           setModalState(() {
@@ -230,7 +230,7 @@ class _ListOfLaboursPageState extends State<ListOfLaboursPage> {
                         setState(() {});
                         Navigator.pop(context);
                       },
-                      child: const Text("Apply Filters"),
+                      child: const Text("Apply_Filters").tr(),
                     ),
                   )
                 ],
@@ -267,7 +267,7 @@ class _ListOfLaboursPageState extends State<ListOfLaboursPage> {
     }).toList();
 
     if (filteredLabours.isEmpty) {
-      return const Center(child: Text("No labours found"));
+      return Center(child: const Text("No_labours_found").tr());
     }
 
     return ListView.builder(

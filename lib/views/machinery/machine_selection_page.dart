@@ -114,6 +114,11 @@ class _MachineSelectionPageState extends State<MachineSelectionPage> {
 final name = isKannada
     ? (m["name_in_kannada"] ?? m["name_in_english"])
     : (m["name_in_english"] ?? m["name"]);
+// The backend's machine-availability search only recognizes the English
+// machinery-type name — always send that as the booking filter, even
+// when the UI is showing the Kannada name.
+final nameEnglish =
+    (m["name_in_english"] ?? m["name"] ?? name).toString();
 
                     return InkWell(
                       borderRadius: BorderRadius.circular(22),
@@ -123,6 +128,7 @@ final name = isKannada
                           MaterialPageRoute(
                             builder: (_) => BookPage(
                               selectedMachine: name,
+                              selectedMachineEnglish: nameEnglish,
                               machineData: m,
                             ),
                           ),

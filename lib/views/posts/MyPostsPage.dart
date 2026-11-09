@@ -1,5 +1,6 @@
 import 'package:firebase_database/firebase_database.dart';
 import 'package:flutter/material.dart';
+import 'package:easy_localization/easy_localization.dart';
 import 'dart:convert';
 import '../other/add_page.dart';
 import 'MyPostDetailsPage.dart';
@@ -23,7 +24,7 @@ class MyPostPage extends StatelessWidget {
         }
         Map<dynamic, dynamic>? data = snapshot.data!.snapshot.value as Map?;
         if (data == null) {
-          return Center(child: Text("No posts found."));
+          return Center(child: Text("No_posts_found").tr());
         }
         List<Map<String, dynamic>> posts =
             data.values.map((e) => Map<String, dynamic>.from(e)).toList();

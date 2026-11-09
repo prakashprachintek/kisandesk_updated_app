@@ -5,14 +5,29 @@ import 'package:mainproject1/views/auth/AuthSelectionScreen.dart';
 import 'package:easy_localization/easy_localization.dart';
 import 'package:mainproject1/views/splashs/SplashScreen.dart';
 
+import '../auth/MobileVerificationScreen.dart';
+
 class KisanDeskScreen extends StatefulWidget {
   @override
   _KisanDeskScreenState createState() => _KisanDeskScreenState();
 }
 
 class _KisanDeskScreenState extends State<KisanDeskScreen> {
-  // Variable to hold the currently selected locale
-  Locale? _selectedLocale;
+  // Variable to hold the currently selected locale — Kannada is the
+  // default for this farmer-facing app.
+  Locale? _selectedLocale = const Locale('kn');
+
+  @override
+  void initState() {
+    super.initState();
+    // Make the pre-highlighted Kannada tile match the actual app locale
+    // (not just the UI highlight) before the user taps anything.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      context.setLocale(const Locale('kn'));
+      Get.updateLocale(const Locale('kn'));
+    });
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -171,11 +186,11 @@ class _KisanDeskScreenState extends State<KisanDeskScreen> {
                               Navigator.pushReplacement(
                                 context,
                                 MaterialPageRoute(
-                                    builder: (_) => SplashScreen()),
+                                    builder: (_) => MobileVerificationScreen()),
                               );
                             }
                           : null,
-                      child: Text('Next'),
+                      child: Text(tr('Next')),
                       style: ElevatedButton.styleFrom(
                         backgroundColor: _selectedLocale != null
                             ? Color(0xFF1B5E20)

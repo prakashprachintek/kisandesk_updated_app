@@ -1,23 +1,16 @@
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 import 'package:mainproject1/views/services/pdf_generator.dart';
-import 'package:url_launcher/url_launcher.dart';
 import 'fertilizer_api_service.dart';
 import 'fertilizer_model.dart';
+import 'fertilizer_ui.dart';
+import '../../src/shared/presentation/widgets/app_message_dialog.dart';
 
 class FertilizerOrderDetailsScreen extends StatelessWidget {
   final RichFertilizerOrder order;
 
   const FertilizerOrderDetailsScreen({Key? key, required this.order})
       : super(key: key);
-
-  // Helper to launch phone dialer
-  void _launchPhone(String phone) async {
-    final uri = Uri(scheme: 'tel', path: phone);
-    if (await canLaunchUrl(uri)) {
-      await launchUrl(uri);
-    }
-  }
 
   // Updated cancel action with real API call
   Future<void> _onCancelOrder(BuildContext context) async {
@@ -81,46 +74,23 @@ class FertilizerOrderDetailsScreen extends StatelessWidget {
       if (context.mounted) Navigator.pop(context);
 
       if (context.mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content:
-                Text(response['message'] ?? 'Order_cancelled_successfully'.tr()),
-            backgroundColor: Colors.green,
-          ),
-        );
+        await showAppMessageDialog(context,
+            message:
+                response['message'] ?? 'Order_cancelled_successfully'.tr());
 
-        Navigator.pop(context, true);
+        if (context.mounted) Navigator.pop(context, true);
       }
     } catch (e) {
       if (context.mounted) Navigator.pop(context);
 
       if (context.mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(e.toString()),
-            backgroundColor: Colors.red,
-          ),
-        );
+        showAppMessageDialog(context, message: e.toString(), isError: true);
       }
-    }
-  }
-
-  Color _getStatusColor(String status) {
-    switch (status) {
-      case 'Pending':
-        return Colors.orange.shade700;
-      case 'Delivered':
-        return Colors.green.shade700;
-      case 'Shipped':
-        return Colors.blue.shade700;
-      default:
-        return Colors.purple.shade700;
     }
   }
 
   @override
   Widget build(BuildContext context) {
-    final bool isPending = order.status == 'Pending';
     return Scaffold(
       appBar: AppBar(
         title: Text('Order #${order.orderId}'),
@@ -166,28 +136,7 @@ class FertilizerOrderDetailsScreen extends StatelessWidget {
                             ),
                           ],
                         ),
-                        Container(
-                          padding: const EdgeInsets.symmetric(
-                              horizontal: 14, vertical: 7),
-                          decoration: BoxDecoration(
-                            color:
-                                _getStatusColor(order.status).withOpacity(0.15),
-                            borderRadius: BorderRadius.circular(20),
-                            border: Border.all(
-                              color: _getStatusColor(order.status)
-                                  .withOpacity(0.3),
-                              width: 1.2,
-                            ),
-                          ),
-                          child: Text(
-                            order.status,
-                            style: TextStyle(
-                              fontSize: 13,
-                              fontWeight: FontWeight.bold,
-                              color: _getStatusColor(order.status),
-                            ),
-                          ),
-                        ),
+                        FertilizerStatusPill(status: order.status),
                       ],
                     ),
 
@@ -367,166 +316,14 @@ class FertilizerOrderDetailsScreen extends StatelessWidget {
             const SizedBox(height: 24),
 
             // === Products Header ===
-            Text(
-              'Products_Ordered'.tr(),
-              style: const TextStyle(fontSize: 22, fontWeight: FontWeight.bold),
-            ),
+            Text('Products_Ordered'.tr(), style: FertilizerTextStyles.sectionTitle),
             const SizedBox(height: 12),
 
-            // === Products List (Now using new nested structure) ===
-            ...order.products.map((orderItem) {
-              final product = orderItem.product;
-              final qty = int.tryParse(orderItem.quantity) ?? 1;
-              final price = product.sell;
-              final subtotal = qty * price;
-
-              return Card(
-                margin: const EdgeInsets.only(bottom: 16),
-                elevation: 5,
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(16),
-                ),
-                child: Padding(
-                  padding: const EdgeInsets.all(16),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Row(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          // Product Images Carousel (Horizontal scroll if multiple)
-                          SizedBox(
-                            width: 110,
-                            height: 110,
-                            child: product.images.isEmpty
-                                ? Container(
-                                    decoration: BoxDecoration(
-                                      color: Colors.grey.shade200,
-                                      borderRadius: BorderRadius.circular(12),
-                                    ),
-                                    child: const Icon(
-                                      Icons.medication,
-                                      size: 50,
-                                      color: Colors.grey,
-                                    ),
-                                  )
-                                : PageView.builder(
-                                    scrollDirection: Axis.horizontal,
-                                    itemCount: product.images.length,
-                                    itemBuilder: (context, i) {
-                                      return ClipRRect(
-                                        borderRadius: BorderRadius.circular(12),
-                                        child: Image.network(
-                                          product.images[i].url,
-                                          fit: BoxFit.cover,
-                                          width: 110,
-                                          height: 110,
-                                          errorBuilder: (_, __, ___) =>
-                                              const Icon(Icons.error,
-                                                  color: Colors.red),
-                                        ),
-                                      );
-                                    },
-                                  ),
-                          ),
-                          const SizedBox(width: 16),
-
-                          // Product Info
-                          Expanded(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Text(
-                                  product.productName,
-                                  style: const TextStyle(
-                                    fontSize: 18,
-                                    fontWeight: FontWeight.bold,
-                                  ),
-                                ),
-                                const SizedBox(height: 4),
-                                Text(
-                                  product.productCategory,
-                                  style: TextStyle(
-                                    color: Colors.grey[700],
-                                    fontStyle: FontStyle.italic,
-                                  ),
-                                ),
-                                const SizedBox(height: 6),
-                                Text(
-                                  product.unit,
-                                  style: const TextStyle(fontSize: 14),
-                                ),
-                                const SizedBox(height: 10),
-                                Text(
-                                  '$qty × ₹${product.sellPrice} = ₹${subtotal.toStringAsFixed(0)}',
-                                  style: const TextStyle(
-                                    fontSize: 18,
-                                    fontWeight: FontWeight.bold,
-                                    color: Colors.green,
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
-                        ],
-                      ),
-
-                      // Product Details (Content & Usage)
-                      if (product.productDetails.content.isNotEmpty ||
-                          product.productDetails.usage.isNotEmpty) ...[
-                        const Divider(height: 30),
-                        if (product.productDetails.usage.isNotEmpty) ...[
-                          Text(
-                            'Usage_Instructions:'.tr(),
-                            style: const TextStyle(
-                              fontWeight: FontWeight.w600,
-                              fontSize: 15,
-                            ),
-                          ),
-                          const SizedBox(height: 6),
-                          Text(
-                            product.productDetails.usage,
-                            style: const TextStyle(
-                                color: Colors.blueGrey, fontSize: 14),
-                          ),
-                          const SizedBox(height: 12),
-                        ],
-                        if (product.productDetails.content.isNotEmpty) ...[
-                          const Text(
-                            'description',
-                            style: TextStyle(
-                                fontWeight: FontWeight.w600, fontSize: 15),
-                          ).tr(),
-                          const SizedBox(height: 6),
-                          Text(
-                            product.productDetails.content,
-                            style: const TextStyle(
-                                color: Colors.blueGrey, fontSize: 14),
-                          ),
-                        ],
-                      ],
-
-                      // Full Description (from product_descriptions)
-                      if (product.productDescriptions != null &&
-                          product.productDescriptions!.isNotEmpty) ...[
-                        const SizedBox(height: 12),
-                        Text(
-                          'Full_Description'.tr(),
-                          style: TextStyle(
-                              fontWeight: FontWeight.w600, fontSize: 15),
-                        ),
-                        const SizedBox(height: 6),
-                        Text(
-                          product.productDescriptions!,
-                          style: const TextStyle(
-                              color: Colors.black87, fontSize: 14),
-                        ),
-                      ],
-                    ],
-                  ),
-                ),
-              );
-            }).toList(),
+            // === Products List ===
+            ...order.products.map((orderItem) => FertilizerOrderProductCard(
+                  product: orderItem.product,
+                  quantity: orderItem.quantity,
+                )),
 
             const SizedBox(height: 40),
           ],

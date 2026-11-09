@@ -1,0 +1,68 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 260">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#F1F8E9"/>
+      <stop offset="1" stop-color="#C8E6C9"/>
+    </linearGradient>
+  </defs>
+  <!-- Background -->
+  <rect width="400" height="260" fill="url(#bg)"/>
+
+  <!-- Counter -->
+  <rect y="176" width="400" height="84" fill="#2E7D32"/>
+  <rect y="170" width="400" height="12" fill="#43A047"/>
+
+  <!-- Receipt coming out of the billing machine -->
+  <path d="M150 112 L150 26 L157 20 L164 26 L171 20 L178 26 L185 20 L192 26 L199 20 L206 26 L213 20 L220 26 L220 112 Z" fill="#FFFFFF" stroke="#CFD8DC" stroke-width="2"/>
+  <rect x="160" y="36" width="50" height="5" rx="2.5" fill="#90A4AE"/>
+  <rect x="160" y="48" width="34" height="4" rx="2" fill="#CFD8DC"/>
+  <rect x="200" y="48" width="10" height="4" rx="2" fill="#CFD8DC"/>
+  <rect x="160" y="58" width="30" height="4" rx="2" fill="#CFD8DC"/>
+  <rect x="200" y="58" width="10" height="4" rx="2" fill="#CFD8DC"/>
+  <rect x="160" y="68" width="38" height="4" rx="2" fill="#CFD8DC"/>
+  <rect x="200" y="68" width="10" height="4" rx="2" fill="#CFD8DC"/>
+  <rect x="160" y="80" width="50" height="2" fill="#90A4AE"/>
+  <rect x="160" y="88" width="22" height="7" rx="3" fill="#2E7D32"/>
+  <rect x="190" y="88" width="20" height="7" rx="3" fill="#2E7D32"/>
+
+  <!-- Billing machine -->
+  <rect x="116" y="104" width="138" height="72" rx="12" fill="#37474F"/>
+  <rect x="140" y="104" width="90" height="10" rx="3" fill="#263238"/>
+  <rect x="128" y="122" width="62" height="36" rx="5" fill="#A5D6A7"/>
+  <!-- Rupee sign on the screen -->
+  <g transform="translate(140 128)" fill="none" stroke="#1B5E20" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M0 0 H16 M0 7 H16 M0 0 H5 Q12 0 12 7 Q12 14 3 14 L14 24"/>
+  </g>
+  <rect x="162" y="134" width="20" height="5" rx="2.5" fill="#1B5E20"/>
+  <rect x="162" y="144" width="14" height="5" rx="2.5" fill="#1B5E20"/>
+  <rect x="200" y="122" width="12" height="9" rx="2" fill="#90A4AE"/>
+  <rect x="216" y="122" width="12" height="9" rx="2" fill="#90A4AE"/>
+  <rect x="232" y="122" width="12" height="9" rx="2" fill="#90A4AE"/>
+  <rect x="200" y="135" width="12" height="9" rx="2" fill="#90A4AE"/>
+  <rect x="216" y="135" width="12" height="9" rx="2" fill="#90A4AE"/>
+  <rect x="232" y="135" width="12" height="9" rx="2" fill="#90A4AE"/>
+  <rect x="200" y="148" width="28" height="9" rx="2" fill="#90A4AE"/>
+  <rect x="232" y="148" width="12" height="9" rx="2" fill="#66BB6A"/>
+
+  <!-- Coin stack with rupee -->
+  <ellipse cx="62" cy="168" rx="30" ry="9" fill="#F9A825"/>
+  <rect x="32" y="156" width="60" height="12" fill="#F9A825"/>
+  <ellipse cx="62" cy="156" rx="30" ry="9" fill="#FFCA28"/>
+  <rect x="32" y="144" width="60" height="12" fill="#F9A825"/>
+  <ellipse cx="62" cy="144" rx="30" ry="9" fill="#FFCA28"/>
+  <rect x="32" y="132" width="60" height="12" fill="#F9A825"/>
+  <ellipse cx="62" cy="132" rx="30" ry="9" fill="#FFD54F"/>
+  <circle cx="62" cy="96" r="24" fill="#FFCA28" stroke="#F9A825" stroke-width="4"/>
+  <g transform="translate(55 85)" fill="none" stroke="#E65100" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M0 0 H14 M0 6 H14 M0 0 H4 Q11 0 11 6 Q11 12 3 12 L12 21"/>
+  </g>
+
+  <!-- Shopping bag with agri products -->
+  <path d="M290 112 Q290 84 312 84 Q334 84 334 112" fill="none" stroke="#E65100" stroke-width="5" stroke-linecap="round"/>
+  <rect x="300" y="88" width="16" height="30" rx="4" fill="#43A047"/>
+  <rect x="303" y="80" width="10" height="10" rx="2" fill="#1B5E20"/>
+  <path d="M276 112 L348 112 L356 176 L268 176 Z" fill="#FFB300"/>
+  <path d="M276 112 L348 112 L350 124 L274 124 Z" fill="#FFA000"/>
+  <path d="M304 156 Q304 138 324 134 Q324 152 304 156 Z" fill="#2E7D32"/>
+  <path d="M306 154 L320 140" stroke="#C5E1A5" stroke-width="2" stroke-linecap="round"/>
+</svg>

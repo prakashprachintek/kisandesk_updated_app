@@ -5,6 +5,10 @@ import 'package:http/http.dart' as http;
 import '../services/user_session.dart';
 import 'list_my_machinery_page.dart';
 import '../services/api_config.dart';
+import '../../src/shared/presentation/widgets/app_message_dialog.dart';
+import '../../src/shared/presentation/widgets/smart_back_button.dart';
+import '../machinery/machine_owner_dashboard_page.dart';
+import '../machinery/mytransactionspage.dart';
 
 class ListMyMachinesPage extends StatefulWidget {
   const ListMyMachinesPage({Key? key}) : super(key: key);
@@ -16,11 +20,40 @@ class ListMyMachinesPage extends StatefulWidget {
 class _ListMyMachinesPageState extends State<ListMyMachinesPage> {
   List machines = [];
   bool isLoading = true;
+  Map<String, String> machineryImages = {};
 
   @override
   void initState() {
     super.initState();
     fetchMachines();
+    _fetchMachineryImages();
+  }
+
+  Future<void> _fetchMachineryImages() async {
+    try {
+      final res = await http.post(
+        Uri.parse("${KD.api}/app/get_master_data"),
+        headers: {'Content-Type': 'application/json'},
+        body: jsonEncode({"type": "machine"}),
+      );
+
+      final data = jsonDecode(res.body);
+
+      if (res.statusCode == 200 && data["status"] == "success") {
+        final List machineryList = data["results"][0]["machinery_type"];
+        final map = <String, String>{};
+        for (final item in machineryList) {
+          final name = item["name_in_english"]?.toString();
+          final image = item["image"]?.toString();
+          if (name != null && image != null && image.isNotEmpty) {
+            map[name] = image;
+          }
+        }
+        if (mounted) setState(() => machineryImages = map);
+      }
+    } catch (e) {
+      print("Machinery Images Error: $e");
+    }
   }
 
   Future<void> deleteMachine(String machineId) async {
@@ -49,20 +82,15 @@ class _ListMyMachinesPageState extends State<ListMyMachinesPage> {
           SnackBar(content: Text("Machine_deleted_successfully").tr()),
         );
       } else {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(data['Message'] ?? "Failed_to_delete_machine".tr()),
-          ),
-        );
+        showAppMessageDialog(context,
+            message: data['Message'] ?? "Failed_to_delete_machine".tr(),
+            isError: true);
       }
     } catch (e) {
       print("Delete Error: $e");
 
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text("Something_went_wrong_while_deleting.".tr()),
-        ),
-      );
+      showAppMessageDialog(context,
+          message: "Something_went_wrong_while_deleting.".tr(), isError: true);
     }
   }
 
@@ -100,9 +128,8 @@ class _ListMyMachinesPageState extends State<ListMyMachinesPage> {
     if (farmerId == null) {
       setState(() => isLoading = false);
 
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(tr("User_not_logged_in"))),
-      );
+      showAppMessageDialog(context,
+          message: tr("User_not_logged_in"), isError: true);
       return;
     }
 
@@ -129,11 +156,9 @@ class _ListMyMachinesPageState extends State<ListMyMachinesPage> {
     } catch (e) {
       setState(() => isLoading = false);
 
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text("Something_went_wrong._Please_try_again.").tr(),
-        ),
-      );
+      showAppMessageDialog(context,
+          message: "Something_went_wrong._Please_try_again.".tr(),
+          isError: true);
     }
   }
 
@@ -358,144 +383,231 @@ class _ListMyMachinesPageState extends State<ListMyMachinesPage> {
     final List machineryTypes = machine["machinery_type"] ?? [];
     final List workTypes = machine["work_types"] ?? [];
     final String VehicleNumber = machine["vehicle_number"]?.toString() ?? "N/A";
+    final String machineName =
+        machineryTypes.isNotEmpty ? machineryTypes.first.toString() : "";
+    final String? imageUrl = machineryImages[machineName];
 
     return Card(
-      margin: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+      margin: EdgeInsets.zero,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(12),
       ),
-      elevation: 4,
-      child: Padding(
-        padding: const EdgeInsets.all(16),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Expanded(
-                  child: Column(
+      elevation: 3,
+      clipBehavior: Clip.antiAlias,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          ClipRRect(
+            borderRadius: const BorderRadius.vertical(top: Radius.circular(12)),
+            child: imageUrl == null || imageUrl.isEmpty
+                ? Container(
+                    height: 88,
+                    width: double.infinity,
+                    color: Colors.teal.shade50,
+                    child: const Icon(Icons.agriculture,
+                        size: 36, color: Colors.teal),
+                  )
+                : Image.network(
+                    imageUrl,
+                    height: 88,
+                    width: double.infinity,
+                    fit: BoxFit.cover,
+                    errorBuilder: (_, __, ___) => Container(
+                      height: 88,
+                      width: double.infinity,
+                      color: Colors.teal.shade50,
+                      child: const Icon(Icons.agriculture,
+                          size: 36, color: Colors.teal),
+                    ),
+                  ),
+          ),
+          Expanded(
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(10, 8, 6, 8),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      const SizedBox(height: 6),
-                      Text(
-                        machineryTypes.first.toString(),
-                        style: const TextStyle(
-                          color: Colors.teal,
-                          fontSize: 18,
-                          fontWeight: FontWeight.bold,
+                      Expanded(
+                        child: Text(
+                          machineName,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(
+                            color: Colors.teal,
+                            fontSize: 14,
+                            fontWeight: FontWeight.bold,
+                          ),
                         ),
-                      )
+                      ),
+                      PopupMenuButton<String>(
+                        padding: EdgeInsets.zero,
+                        icon: const Icon(Icons.more_vert, size: 18),
+                        onSelected: (value) {
+                          if (value == 'edit') {
+                            showEditWorkTypesBottomSheet(machine);
+                          } else if (value == 'delete') {
+                            confirmDelete(machine["_id"]);
+                          }
+                        },
+                        itemBuilder: (context) => [
+                          PopupMenuItem(
+                            value: 'edit',
+                            child: Row(
+                              children: [
+                                const Icon(Icons.edit,
+                                    color: Colors.blue, size: 18),
+                                const SizedBox(width: 8),
+                                Text(tr('Edit_Work_Types')),
+                              ],
+                            ),
+                          ),
+                          PopupMenuItem(
+                            value: 'delete',
+                            child: Row(
+                              children: [
+                                const Icon(Icons.delete,
+                                    color: Colors.red, size: 18),
+                                const SizedBox(width: 8),
+                                Text(tr('delete')),
+                              ],
+                            ),
+                          ),
+                        ],
+                      ),
                     ],
                   ),
-                ),
-                Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    IconButton(
-                      padding: EdgeInsets.zero,
-                      constraints: const BoxConstraints(),
-                      icon: const Icon(Icons.edit, color: Colors.blue),
-                      onPressed: () {
-                        showEditWorkTypesBottomSheet(machine);
-                      },
-                    ),
-                    //const SizedBox(width: 2),
-                    IconButton(
-                      padding: EdgeInsets.zero,
-                      constraints: const BoxConstraints(),
-                      icon: const Icon(Icons.delete, color: Colors.red),
-                      onPressed: () {
-                        confirmDelete(machine["_id"]);
-                      },
-                    ),
-                  ],
-                ),
-              ],
-            ),
-            const SizedBox(height: 1),
-            Row(
-              children: [
-                const Icon(Icons.directions_car,
-                    size: 18, color: Colors.black54),
-                const SizedBox(width: 8),
-                Text(
-                  "Vehicle No: $VehicleNumber",
-                  style: const TextStyle(
-                    fontSize: 15,
-                    fontWeight: FontWeight.w600,
+                  Row(
+                    children: [
+                      const Icon(Icons.directions_car,
+                          size: 13, color: Colors.black54),
+                      const SizedBox(width: 4),
+                      Expanded(
+                        child: Text(
+                          VehicleNumber,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(
+                            fontSize: 12,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                      ),
+                    ],
                   ),
-                ),
-              ],
-            ),
-            const SizedBox(height: 14),
-            const Text(
-              "Works",
-              style: TextStyle(
-                fontWeight: FontWeight.w600,
-                fontSize: 14,
+                  const SizedBox(height: 6),
+                  Expanded(
+                    child: Text(
+                      "${tr('Works')}: ${workTypes.join(', ')}",
+                      maxLines: 3,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(fontSize: 11.5, color: Colors.grey[700]),
+                    ),
+                  ),
+                ],
               ),
-            ).tr(),
-            const SizedBox(height: 6),
-            Wrap(
-              spacing: 8,
-              runSpacing: 6,
-              children: workTypes
-                  .map<Widget>((type) => Chip(
-                        label: Text(type.toString()),
-                        backgroundColor: Colors.blue.shade100,
-                      ))
-                  .toList(),
             ),
-          ],
-        ),
+          ),
+        ],
       ),
     );
   }
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      backgroundColor: Colors.grey.shade100,
-      appBar: AppBar(
-        title: Text(
-          "List_My_Machines",
-          style: TextStyle(fontWeight: FontWeight.w600),
-        ).tr(),
-        backgroundColor: const Color(0xFF2E7D65),
-      ),
-      body: isLoading
-          ? const Center(child: CircularProgressIndicator())
-          : machines.isEmpty
-              ? Center(
-                  child: Text(
-                    "No_Machines_Added_Yet",
-                    style: TextStyle(fontSize: 16, color: Colors.grey),
-                  ).tr(),
-                )
-              : RefreshIndicator(
-                  onRefresh: fetchMachines,
-                  child: ListView.builder(
-                    itemCount: machines.length,
-                    itemBuilder: (context, index) {
-                      return buildMachineCard(machines[index]);
-                    },
-                  ),
-                ),
-      floatingActionButton: FloatingActionButton.extended(
-        backgroundColor: const Color(0xFF2E7D65),
-        icon: const Icon(Icons.add),
-        label: const Text("Add_Machine").tr(),
-        onPressed: () async {
-          await Navigator.push(
-            context,
-            MaterialPageRoute(
-              builder: (context) => const ListMyMachineryPage(),
+    return SmartPopScope(
+      child: Scaffold(
+        backgroundColor: Colors.grey.shade100,
+        appBar: AppBar(
+          leading: const SmartBackButton(),
+          title: Text(
+            "List_My_Machines",
+            style: TextStyle(fontWeight: FontWeight.w600),
+          ).tr(),
+          backgroundColor: const Color(0xFF2E7D65),
+          actions: [
+            IconButton(
+              icon: const Icon(Icons.list_alt_outlined),
+              tooltip: tr('Request_List'),
+              onPressed: () => Navigator.push(
+                context,
+                MaterialPageRoute(
+                    builder: (_) => const MachineOwnerDashboardPage()),
+              ),
             ),
-          );
+            IconButton(
+              icon: const Icon(Icons.receipt_long_outlined),
+              tooltip: tr('Transactions'),
+              onPressed: () => Navigator.push(
+                context,
+                MaterialPageRoute(builder: (_) => const MyTransactionsPage()),
+              ),
+            ),
+          ],
+        ),
+        body: isLoading
+            ? const Center(child: CircularProgressIndicator())
+            : machines.isEmpty
+                ? Center(
+                    child: Padding(
+                      padding: const EdgeInsets.all(24),
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Icon(Icons.agriculture_outlined,
+                              size: 64, color: Colors.grey.shade400),
+                          const SizedBox(height: 16),
+                          Text(
+                            "No_Machines_Added_Yet",
+                            style: const TextStyle(
+                                fontSize: 17, fontWeight: FontWeight.bold),
+                            textAlign: TextAlign.center,
+                          ).tr(),
+                          const SizedBox(height: 8),
+                          Text(
+                            "Tap_Add_Machine_Below_To_Get_Started",
+                            style: TextStyle(
+                                fontSize: 14, color: Colors.grey.shade600),
+                            textAlign: TextAlign.center,
+                          ).tr(),
+                        ],
+                      ),
+                    ),
+                  )
+                : RefreshIndicator(
+                    onRefresh: fetchMachines,
+                    child: GridView.builder(
+                      padding: const EdgeInsets.all(10),
+                      gridDelegate:
+                          const SliverGridDelegateWithFixedCrossAxisCount(
+                        crossAxisCount: 2,
+                        crossAxisSpacing: 10,
+                        mainAxisSpacing: 10,
+                        mainAxisExtent: 230,
+                      ),
+                      itemCount: machines.length,
+                      itemBuilder: (context, index) {
+                        return buildMachineCard(machines[index]);
+                      },
+                    ),
+                  ),
+        floatingActionButton: FloatingActionButton.extended(
+          backgroundColor: const Color(0xFF2E7D65),
+          icon: const Icon(Icons.add),
+          label: const Text("Add_Machine").tr(),
+          onPressed: () async {
+            await Navigator.push(
+              context,
+              MaterialPageRoute(
+                builder: (context) => const ListMyMachineryPage(),
+              ),
+            );
 
-          fetchMachines(); // Refresh after returning
-        },
+            fetchMachines(); // Refresh after returning
+          },
+        ),
       ),
     );
   }

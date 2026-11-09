@@ -1,0 +1,13 @@
+{
+  "name": "kisandesk-reels-tools",
+  "private": true,
+  "version": "1.0.0",
+  "description": "Admin scripts for the Firestore-backed reel catalogue. Not part of the Flutter app build.",
+  "type": "commonjs",
+  "dependencies": {
+    "express": "^5.2.1",
+    "ffmpeg-static": "^5.3.0",
+    "firebase-admin": "^14.3.0",
+    "fluent-ffmpeg": "^2.1.3"
+  }
+}

@@ -4,6 +4,8 @@ import 'fertilizer_model.dart';
 import 'fertilizer_api_service.dart';
 import 'cart_service.dart';
 import 'address_screen.dart';
+import 'fertilizer_ui.dart';
+import '../../src/shared/presentation/widgets/app_message_dialog.dart';
 
 class CartScreen extends StatefulWidget {
   const CartScreen({Key? key}) : super(key: key);
@@ -19,12 +21,16 @@ class _CartScreenState extends State<CartScreen> {
   @override
   void initState() {
     super.initState();
-    _refreshData();
+    // Catalog is fetched once — quantity/remove actions only need to
+    // refresh the (cheap, local) cart, not re-fetch the whole product list.
+    _fertilizerFuture = FertilizerApiService().fetchFertilizers();
+    _refreshCart();
   }
 
-  void _refreshData() {
-    _fertilizerFuture = FertilizerApiService().fetchFertilizers();
-    _cartFuture = CartService().getCart();
+  void _refreshCart() {
+    setState(() {
+      _cartFuture = CartService().getCart();
+    });
   }
 
   Future<void> _updateQuantity(String productId, int newQuantity) async {
@@ -33,44 +39,30 @@ class _CartScreenState extends State<CartScreen> {
     final fertilizers = (await _fertilizerFuture).results;
     final fertilizer = fertilizers.firstWhere(
       (f) => f.productId == productId,
-      orElse: () => Fertilizer(
-        id: '',
-        productName: 'Product Not Found',
-        mrpPrice: '0',
-        sellPrice: '0',
-        productQuantity: '1',
-        productUnit: 'Unit',
-        productId: productId,
-        soldQuantity: '0',
-        availableQuantity: 0,
-        status: 'Unknown',
-        images: [],
-        isDeleted: true,
-        createdAt: '',
-        createdBy: '',
-        category: 'Unknown',
-      ),
+      orElse: () => Fertilizer.notFound(productId),
     );
 
     if (newQuantity > fertilizer.availableQuantity) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text('Only ${fertilizer.availableQuantity} unit${fertilizer.availableQuantity == 1 ? '' : 's'} available'),
-          backgroundColor: Colors.red,
-        ),
-      );
+      final unitWord = fertilizer.availableQuantity == 1
+          ? tr('unit')
+          : tr('units');
+      showAppMessageDialog(context,
+          message:
+              "${tr('Only')} ${fertilizer.availableQuantity} $unitWord ${tr('available')}",
+          isError: true);
       return;
     }
 
     await CartService().updateQuantity(productId, newQuantity);
-    setState(() => _refreshData());
+    _refreshCart();
   }
 
   Future<void> _removeItem(String productId) async {
     await CartService().removeFromCart(productId);
-    setState(() => _refreshData());
+    _refreshCart();
+    if (!mounted) return;
     ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(content: Text('Removed from cart'), backgroundColor: Colors.green),
+      SnackBar(content: Text('Removed_from_cart'.tr()), backgroundColor: Colors.green),
     );
   }
 
@@ -88,10 +80,10 @@ class _CartScreenState extends State<CartScreen> {
             return const Center(child: CircularProgressIndicator());
           }
           if (snapshot.hasError) {
-            return Center(child: Text('Error: ${snapshot.error}'));
+            return Center(child: Text("${'Error'.tr()}: ${snapshot.error}"));
           }
           if (!snapshot.hasData) {
-            return const Center(child: Text('No data'));
+            return Center(child: const Text('No_data').tr());
           }
 
           final fertilizers = snapshot.data![0] as FertilizerResponse;
@@ -110,7 +102,7 @@ class _CartScreenState extends State<CartScreen> {
                   const SizedBox(height: 20),
                   OutlinedButton(
                     onPressed: () => Navigator.pop(context),
-                    child: const Text('Continue Shopping').tr(),
+                    child: Text('Continue_Shopping'.tr()),
                   ),
                 ],
               ),
@@ -127,23 +119,8 @@ class _CartScreenState extends State<CartScreen> {
                   itemCount: cart.items.length,
                   itemBuilder: (context, index) {
                     final item = cart.items[index];
-                    final fertilizer = fertilizerMap[item.productId] ?? Fertilizer(
-                      id: '',
-                      productName: 'Product Not Found',
-                      mrpPrice: '0',
-                      sellPrice: '0',
-                      productQuantity: '1',
-                      productUnit: 'Unit',
-                      productId: item.productId,
-                      soldQuantity: '0',
-                      availableQuantity: 0,
-                      status: 'Unknown',
-                      images: [],
-                      isDeleted: true,
-                      createdAt: '',
-                      createdBy: '',
-                      category: 'Unknown',
-                    );
+                    final fertilizer = fertilizerMap[item.productId] ??
+                        Fertilizer.notFound(item.productId);
 
                     final unitPrice = fertilizer.discountedPrice;
                     final isOutOfStock = fertilizer.availableQuantity <= 0;
@@ -157,20 +134,10 @@ class _CartScreenState extends State<CartScreen> {
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           // Product Image
-                          ClipRRect(
-                            borderRadius: const BorderRadius.horizontal(left: Radius.circular(14)),
-                            child: Container(
-                              width: 110,
-                              height: 110,
-                              color: Colors.grey[200],
-                              child: fertilizer.images.isNotEmpty
-                                  ? Image.network(
-                                      fertilizer.images[0].url,
-                                      fit: BoxFit.cover,
-                                      errorBuilder: (_, __, ___) => const Icon(Icons.image_not_supported, size: 40),
-                                    )
-                                  : const Icon(Icons.image_not_supported, size: 40),
-                            ),
+                          FertilizerProductImage(
+                            images: fertilizer.images,
+                            size: 110,
+                            borderRadius: 0,
                           ),
 
                           // Product Details
@@ -182,44 +149,22 @@ class _CartScreenState extends State<CartScreen> {
                                 children: [
                                   Text(
                                     fertilizer.productName,
-                                    style: const TextStyle(fontSize: 16.5, fontWeight: FontWeight.bold),
+                                    style: FertilizerTextStyles.cardTitle,
                                     maxLines: 2,
                                     overflow: TextOverflow.ellipsis,
                                   ),
                                   const SizedBox(height: 6),
 
-                                  // MRP + Discounted Price + Discount Badge
-                                  Row(
-                                    children: [
-                                      if (fertilizer.mrp > fertilizer.sell)
-                                        Text(
-                                          '₹${fertilizer.mrp.toStringAsFixed(0)}',
-                                          style: const TextStyle(fontSize: 13, color: Colors.grey, decoration: TextDecoration.lineThrough),
-                                        ),
-                                      if (fertilizer.mrp > fertilizer.sell) const SizedBox(width: 8),
-                                      Text(
-                                        '₹${unitPrice.toStringAsFixed(0)}',
-                                        style: const TextStyle(fontSize: 17, fontWeight: FontWeight.bold, color: Colors.green),
-                                      ),
-                                      if (fertilizer.discountPercent > 0)
-                                        Padding(
-                                          padding: const EdgeInsets.only(left: 8),
-                                          child: Container(
-                                            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                                            decoration: BoxDecoration(color: Colors.orange.shade100, borderRadius: BorderRadius.circular(6)),
-                                            child: Text(
-                                              '${fertilizer.specialDiscount} OFF',
-                                              style: const TextStyle(fontSize: 11, color: Colors.orange, fontWeight: FontWeight.bold),
-                                            ),
-                                          ),
-                                        ),
-                                    ],
+                                  FertilizerPriceRow(
+                                    sellPrice: unitPrice,
+                                    mrpPrice: fertilizer.mrp,
+                                    discountLabel: fertilizer.specialDiscount,
                                   ),
 
                                   const SizedBox(height: 4),
                                   Text(
-                                    'per ${fertilizer.unit}', // Now shows "500 Gm", "1 Ltr"
-                                    style: TextStyle(fontSize: 12.5, color: Colors.grey[700]),
+                                    'per_unit'.tr(namedArgs: {'unit': fertilizer.unit}),
+                                    style: FertilizerTextStyles.caption,
                                   ),
 
                                   const SizedBox(height: 10),
@@ -257,7 +202,11 @@ class _CartScreenState extends State<CartScreen> {
                                     Padding(
                                       padding: const EdgeInsets.only(top: 6),
                                       child: Text(
-                                        isOutOfStock ? 'Out_of_stock'.tr() : 'Max available: ${fertilizer.availableQuantity}',
+                                        isOutOfStock
+                                            ? 'Out_of_stock'.tr()
+                                            : 'Max_available'.tr(namedArgs: {
+                                                'count': '${fertilizer.availableQuantity}'
+                                              }),
                                         style: const TextStyle(color: Colors.red, fontSize: 12, fontWeight: FontWeight.w600),
                                       ),
                                     ),
@@ -298,7 +247,7 @@ class _CartScreenState extends State<CartScreen> {
                       child: ElevatedButton(
                         onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const AddressScreen())),
                         style: ElevatedButton.styleFrom(
-                          backgroundColor: const Color.fromARGB(255, 29, 108, 92),
+                          backgroundColor: kFertilizerBrandColor,
                           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
                           elevation: 6,
                         ),

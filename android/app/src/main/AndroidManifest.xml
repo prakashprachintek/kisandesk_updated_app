@@ -9,8 +9,14 @@
     />
         
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>
+    <!-- Lets a machinery-request notification wake and show over a locked
+         screen (like an incoming call) instead of silently sitting in the
+         tray until the owner happens to unlock the phone. -->
+    <uses-permission android:name="android.permission.USE_FULL_SCREEN_INTENT"/>
+    <uses-permission android:name="android.permission.WAKE_LOCK"/>
 
     <uses-permission android:name="android.permission.INTERNET" />
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
     <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
     <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
     <uses-permission android:name="android.permission.CAMERA" />
@@ -19,6 +25,16 @@
     <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
     <uses-permission android:name="android.permission.VIBRATE"/>
     <uses-permission android:name="android.permission.RECORD_AUDIO"/>
+
+    <!-- Bluetooth thermal-printer support (invoice printing). Legacy
+         permissions for Android <= 11, granular runtime permissions for
+         Android 12+ (API 31+) — neverForLocation on BLUETOOTH_SCAN since
+         we only need device names/addresses, not location derived from
+         scan results, so no location permission is needed for this. -->
+    <uses-permission android:name="android.permission.BLUETOOTH" android:maxSdkVersion="30" />
+    <uses-permission android:name="android.permission.BLUETOOTH_ADMIN" android:maxSdkVersion="30" />
+    <uses-permission android:name="android.permission.BLUETOOTH_CONNECT" />
+    <uses-permission android:name="android.permission.BLUETOOTH_SCAN" android:usesPermissionFlags="neverForLocation" />
 
 
     <application

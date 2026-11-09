@@ -4,15 +4,27 @@ import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:http/http.dart' as http;
-import 'package:intl/intl.dart';
 import 'package:mainproject1/views/services/user_session.dart';
 import '../services/api_config.dart';
+import '../../src/shared/presentation/widgets/app_message_dialog.dart';
 
 /// Loads the static location JSON (district → taluk → village)
 Future<Map<String, dynamic>> _loadLocationJson() async {
   final String jsonString =
       await rootBundle.loadString('assets/loadLocation_data.json');
   return json.decode(jsonString);
+}
+
+/// Finds the entry in [options] matching [value] ignoring case/whitespace,
+/// returning the exact string from [options] (required so it matches a
+/// DropdownButtonFormField item by value) — falls back to null if no match.
+String? _matchIgnoringCase(List<String> options, String? value) {
+  if (value == null || value.trim().isEmpty) return null;
+  final normalized = value.trim().toLowerCase();
+  for (final option in options) {
+    if (option.trim().toLowerCase() == normalized) return option;
+  }
+  return null;
 }
 
 /// ---------------------------------------------------------------------------
@@ -37,7 +49,6 @@ class _ProfileUpdatePageState extends State<ProfileUpdatePage> {
   final _nameController = TextEditingController();
   final _stateController = TextEditingController();
   final _pincodeController = TextEditingController();
-  final _addressController = TextEditingController();
 
   final _formKey = GlobalKey<FormState>();
 
@@ -45,12 +56,10 @@ class _ProfileUpdatePageState extends State<ProfileUpdatePage> {
   bool _hasSubmitted = false;
   bool _isSubmitting = false;
 
-  // ---------- Dropdown / Date ----------
+  // ---------- Dropdown ----------
   String? _selectedDistrict;
   String? _selectedTaluk;
   String? _selectedVillage;
-  String? _selectedGender;
-  DateTime? _selectedDateOfBirth;
 
   // ---------- Location data ----------
   List<String> _districts = [];
@@ -59,9 +68,6 @@ class _ProfileUpdatePageState extends State<ProfileUpdatePage> {
 
   late Map<String, List<dynamic>> _talukasMap;
   late Map<String, List<dynamic>> _villagesMap;
-
-  // ---------- Checkbox ----------
-  bool _isLabour = false; // default: not labour
 
   // -------------------------------------------------------------------------
   @override
@@ -97,49 +103,27 @@ class _ProfileUpdatePageState extends State<ProfileUpdatePage> {
     _nameController.text = user?['full_name'] ?? '';
     _stateController.text = user?['state'] ?? 'Karnataka';
     _pincodeController.text = user?['pincode'] ?? '';
-    _addressController.text = user?['address'] ?? '';
 
-    _selectedDistrict = user?['district'];
-    _selectedTaluk = user?['taluka'];
-    _selectedVillage = user?['village'];
-    _selectedGender = user?['gender'];
-    if (_selectedGender?.trim().isEmpty ?? true) _selectedGender = null;
+    // Match case/whitespace-insensitively so a saved value that differs
+    // only in casing from the static location list still prefills instead
+    // of silently resetting to the first district.
+    _selectedDistrict = _matchIgnoringCase(_districts, user?['district']);
 
-    if (user?['dob'] != null) {
-      try {
-        _selectedDateOfBirth = DateFormat('dd-MM-yyyy').parse(user!['dob']);
-      } catch (_) {}
-    }
-
-    _isLabour = user?['isLabour'] == true ||
-        user?['islabour'] == true ||
-        user?['is_labour'] == true;
-
-    // 4. Validate / reset invalid selections
-    if (_selectedDistrict != null && !_districts.contains(_selectedDistrict)) {
-      _selectedDistrict = null;
-      _selectedTaluk = null;
-      _selectedVillage = null;
-    }
-
+    // 4. Default to first district if nothing valid was saved
     if (_selectedDistrict == null && _districts.isNotEmpty) {
       _selectedDistrict = _districts.first;
     }
 
-    // 5. Populate taluks & villages
+    // 5. Populate taluks & match saved taluka
     if (_selectedDistrict != null) {
       _taluks = List<String>.from(_talukasMap[_selectedDistrict!] ?? []);
-      if (_selectedTaluk != null && !_taluks.contains(_selectedTaluk)) {
-        _selectedTaluk = null;
-        _selectedVillage = null;
-      }
+      _selectedTaluk = _matchIgnoringCase(_taluks, user?['taluka']);
     }
 
+    // 6. Populate villages & match saved village
     if (_selectedTaluk != null) {
       _villages = List<String>.from(_villagesMap[_selectedTaluk!] ?? []);
-      if (_selectedVillage != null && !_villages.contains(_selectedVillage)) {
-        _selectedVillage = null;
-      }
+      _selectedVillage = _matchIgnoringCase(_villages, user?['village']);
     }
 
     if (mounted) setState(() {});
@@ -179,14 +163,11 @@ class _ProfileUpdatePageState extends State<ProfileUpdatePage> {
   bool _isFormValid() {
     return _nameController.text.trim().isNotEmpty &&
         _stateController.text.trim().isNotEmpty &&
-        _addressController.text.trim().isNotEmpty &&
         _pincodeController.text.trim().isNotEmpty &&
         _pincodeController.text.length == 6 &&
         _selectedDistrict != null &&
         _selectedTaluk != null &&
         _selectedVillage != null;
-    //_selectedGender != null &&
-    //_selectedDateOfBirth != null;
   }
 
   // -------------------------------------------------------------------------
@@ -198,13 +179,10 @@ class _ProfileUpdatePageState extends State<ProfileUpdatePage> {
     // ---- At least one change? (same logic as dialog) ----
     final bool hasChanges = _nameController.text.isNotEmpty ||
         _stateController.text.isNotEmpty ||
-        _addressController.text.isNotEmpty ||
         _pincodeController.text.isNotEmpty ||
         _selectedDistrict != null ||
         _selectedTaluk != null ||
-        _selectedVillage != null ||
-        _selectedGender != null ||
-        _selectedDateOfBirth != null;
+        _selectedVillage != null;
 
     if (!hasChanges) {
       _showMessage(tr('Please update at least one field'), isError: true);
@@ -214,8 +192,6 @@ class _ProfileUpdatePageState extends State<ProfileUpdatePage> {
     // ---- Build payload (only changed fields) ----
     final Map<String, dynamic> payload = {
       "_id": UserSession.user?["_id"],
-      "isLabour": _isLabour,
-      "is_labour": _isLabour,
     };
     if (_nameController.text.isNotEmpty)
       payload["fullName"] = _nameController.text.trim();
@@ -224,14 +200,8 @@ class _ProfileUpdatePageState extends State<ProfileUpdatePage> {
     if (_selectedDistrict != null) payload["district"] = _selectedDistrict;
     if (_selectedTaluk != null) payload["taluka"] = _selectedTaluk;
     if (_selectedVillage != null) payload["village"] = _selectedVillage;
-    if (_addressController.text.isNotEmpty)
-      payload["address"] = _addressController.text.trim();
     if (_pincodeController.text.isNotEmpty)
       payload["pincode"] = _pincodeController.text.trim();
-    if (_selectedDateOfBirth != null) {
-      payload["dob"] = DateFormat('dd-MM-yyyy').format(_selectedDateOfBirth!);
-    }
-    if (_selectedGender != null) payload["gender"] = _selectedGender;
 
     // ---- API call ----
     setState(() => _isSubmitting = true);
@@ -249,7 +219,7 @@ class _ProfileUpdatePageState extends State<ProfileUpdatePage> {
         if (data["userDataVal"] != null) {
           await UserSession.setUser(data["userDataVal"]);
           widget.onSuccess?.call();
-          _showMessage(tr('Profile updated successfully'));
+          await _showMessage(tr('Profile updated successfully'));
           // Pop page after success
           if (mounted) Navigator.of(context).pop();
         } else {
@@ -259,19 +229,14 @@ class _ProfileUpdatePageState extends State<ProfileUpdatePage> {
         _showMessage(data["message"] ?? tr('Update_failed'), isError: true);
       }
     } catch (e) {
-      _showMessage(tr('Error: $e'), isError: true);
+      _showMessage("${tr('Error')}: $e", isError: true);
     } finally {
       if (mounted) setState(() => _isSubmitting = false);
     }
   }
 
-  void _showMessage(String msg, {bool isError = false}) {
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text(msg),
-        backgroundColor: isError ? Colors.red : Colors.green,
-      ),
-    );
+  Future<void> _showMessage(String msg, {bool isError = false}) {
+    return showAppMessageDialog(context, message: msg, isError: isError);
   }
 
   // -------------------------------------------------------------------------
@@ -280,7 +245,6 @@ class _ProfileUpdatePageState extends State<ProfileUpdatePage> {
     _nameController.dispose();
     _stateController.dispose();
     _pincodeController.dispose();
-    _addressController.dispose();
     super.dispose();
   }
 
@@ -293,7 +257,6 @@ class _ProfileUpdatePageState extends State<ProfileUpdatePage> {
           tr('Edit_Personal_Information'),
           style: TextStyle(fontWeight: FontWeight.bold),
         ),
-        // centerTitle: true,
       ),
       body: SafeArea(
         child: SingleChildScrollView(
@@ -310,48 +273,6 @@ class _ProfileUpdatePageState extends State<ProfileUpdatePage> {
                   validator: (v) => v?.trim().isEmpty ?? true
                       ? tr('Please_enter_your_name')
                       : null,
-                ),
-                const SizedBox(height: 12),
-
-                // ---------- Date of Birth ----------
-                InkWell(
-                  onTap: () async {
-                    final picked = await showDatePicker(
-                      context: context,
-                      initialDate: _selectedDateOfBirth ?? DateTime.now(),
-                      firstDate: DateTime(1900),
-                      lastDate: DateTime.now(),
-                    );
-                    if (picked != null) {
-                      setState(() => _selectedDateOfBirth = picked);
-                    }
-                  },
-                  child: InputDecorator(
-                    decoration: _inputDecoration(tr('Date_of_Birth')),
-                    child: Text(
-                      _selectedDateOfBirth == null
-                          ? tr('Select_Date')
-                          : DateFormat('dd-MM-yyyy')
-                              .format(_selectedDateOfBirth!),
-                      style: const TextStyle(color: Colors.black87),
-                    ),
-                  ),
-                ),
-                const SizedBox(height: 12),
-
-                // ---------- Gender ----------
-                DropdownButtonFormField<String>(
-                  value: _selectedGender,
-                  decoration: _inputDecoration(tr('Gender')),
-                  hint: Text(tr('Select_Gender'),
-                      style: TextStyle(color: Colors.grey[600])),
-                  isExpanded: true,
-                  items: ['Male'.tr(), 'Female'.tr()].map((g) {
-                    return DropdownMenuItem(value: g, child: Text(g));
-                  }).toList(),
-                  onChanged: (v) => setState(() => _selectedGender = v),
-                  validator: (_) => null,
-
                 ),
                 const SizedBox(height: 12),
 
@@ -445,17 +366,6 @@ class _ProfileUpdatePageState extends State<ProfileUpdatePage> {
                 ),
                 const SizedBox(height: 12),
 
-                // ---------- Address ----------
-                TextFormField(
-                  controller: _addressController,
-                  decoration: _inputDecoration(tr('Address')),
-                  onChanged: (_) => setState(() {}),
-                  validator: (v) => v?.trim().isEmpty ?? true
-                      ? tr('Please_enter_an_address')
-                      : null,
-                ),
-                const SizedBox(height: 12),
-
                 // ---------- Pincode ----------
                 TextFormField(
                   controller: _pincodeController,
@@ -470,45 +380,6 @@ class _ProfileUpdatePageState extends State<ProfileUpdatePage> {
                     if (v.length != 6) return tr('pincode_must_be_6_digits');
                     return null;
                   },
-                ),
-                const SizedBox(height: 12),
-
-                // ---------- Labour Checkbox ----------
-                InputDecorator(
-                  decoration: _inputDecoration(tr('Labour')).copyWith(
-                    // Optional: make it look less like a text field
-                    border: InputBorder.none,
-                    contentPadding:
-                        const EdgeInsets.symmetric(vertical: 0, horizontal: 0),
-                    errorMaxLines: 1,
-                  ),
-                  child: CheckboxListTile(
-                    title: Text(
-                      tr('Register_me_as_Labour'),
-                      style: const TextStyle(
-                        fontSize: 16,
-                        fontWeight: FontWeight.w500,
-                      ),
-                    ),
-                    subtitle: Text(
-                      tr('Check_if_you_want_to_be_listed_as_available_labour'),
-                      style: TextStyle(
-                        fontSize: 13,
-                        color: Colors.grey[600],
-                      ),
-                    ),
-                    value: _isLabour,
-                    activeColor: const Color.fromARGB(255, 29, 108, 92),
-                    contentPadding: EdgeInsets.zero,
-                    controlAffinity: ListTileControlAffinity
-                        .leading, // ← usually better on left
-                    dense: true,
-                    onChanged: _isSubmitting
-                        ? null
-                        : (bool? value) {
-                            setState(() => _isLabour = value ?? false);
-                          },
-                  ),
                 ),
                 const SizedBox(height: 16),
 
