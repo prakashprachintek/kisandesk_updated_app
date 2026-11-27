@@ -469,7 +469,6 @@ class _FertilizerListScreenState extends State<FertilizerListScreen> {
     ),
   ),
 ),
-                  //const SizedBox(width: 8),
                   IconButton(
                     icon: const Icon(Icons.filter_list),
                     tooltip: 'Sort'.tr(),
@@ -662,7 +661,6 @@ class _FertilizerListScreenState extends State<FertilizerListScreen> {
                                                       }
                                                     }
                                                   },
-                                                  // icon: const Icon(Icons.add_shopping_cart, size: 20),
                                                   label: Text(
                                                       "Add_to_Cart".tr(),
                                                       style: TextStyle(

@@ -43,11 +43,6 @@ class _UploadTestPageState extends State<UploadTestPage> {
 
       final fileName = compressedFile.path.split(Platform.pathSeparator).last;
 
-      print("══════════════════════════════════════");
-      print("LOCAL FILE PATH: ${compressedFile.path}");
-      print("LOCAL FILE NAME: $fileName");
-      print("══════════════════════════════════════");
-
       final uploadUri = Uri.parse("${KD.api}/upload_document");
       final request = http.MultipartRequest('POST', uploadUri);
 
@@ -55,22 +50,14 @@ class _UploadTestPageState extends State<UploadTestPage> {
         await http.MultipartFile.fromPath('file', compressedFile.path),
       );
 
-      print("→ Uploading to: $uploadUri");
-
       final response = await request.send();
       final body = await response.stream.bytesToString();
-
-      print("══════════════════════════════════════");
-      print("UPLOAD STATUS: ${response.statusCode}");
-      print("UPLOAD RESPONSE: $body");
-      print("══════════════════════════════════════");
 
       setState(() {
         serverResponse = body;
         uploadedFileName = fileName;
       });
     } catch (e) {
-      print("UPLOAD ERROR: $e");
       setState(() {
         serverResponse = "ERROR: $e";
       });

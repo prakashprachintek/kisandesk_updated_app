@@ -69,7 +69,6 @@ class _LabourBookingPageState extends State<LabourBookingPage> {
         throw Exception("Failed to load labour requests: ${response.statusCode}");
       }
     } catch (e) {
-      print("Error fetching recent orders: $e");
       throw Exception("An error occurred: $e");
     }
   }

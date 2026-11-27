@@ -26,7 +26,6 @@ class VersionControlService {
     try {
       final packageInfo = await PackageInfo.fromPlatform();
       final currentVersion = packageInfo.version;
-      debugPrint('Current app version: $currentVersion');
 
       final response = await http.post(
         Uri.parse(_versionControlUrl),
@@ -57,28 +56,20 @@ class VersionControlService {
       final latestVersion        = versionData['latest_version']?.toString()        ?? '1.0.0';
       final minSupportedVersion  = versionData['min_supported_version']?.toString() ?? '1.0.0';
 
-
       final String? supportMobileNumber   = firstResult['supportMobileNumber']?.toString();
       final String? supportWhatsAppNumber = firstResult['supportWhatsAppNumber']?.toString();
-
 
       final pref = await SharedPreferences.getInstance();
       await pref.setString(LocalDBConstant.supportMobileNumber.key,   supportMobileNumber   ?? '');
       await pref.setString(LocalDBConstant.supportWhatsAppNumber.key, supportWhatsAppNumber ?? '');
 
-      debugPrint('API response - Latest: $latestVersion, Min Supported: $minSupportedVersion');
-
       if (_isVersionLower(currentVersion, minSupportedVersion)) {
-        debugPrint('Triggering force update dialog');
         _showForceUpdateDialog(latestVersion);
       } else if (_isVersionLower(currentVersion, latestVersion)) {
-        debugPrint('Triggering optional update dialog');
         _showOptionalUpdateDialog(latestVersion);
       } else {
-        debugPrint('No update required');
       }
     } catch (e) {
-      debugPrint('Error checking app version: $e');
       _showSnackBar(tr('Network_error_while_checking_version'));
     }
   }
@@ -174,11 +165,5 @@ class VersionControlService {
   // TODO: Open Play Store / App Store
   // -----------------------------------------------------------------
   static void _launchStore() {
-    // Example with url_launcher:
-    // final uri = Uri.parse(
-    //   Platform.isAndroid
-    //       ? 'https://play.google.com/store/apps/details?id=com.your.package'
-    //       : 'https://apps.apple.com/app/idYOUR_APP_ID');
-    // launchUrl(uri);
   }
 }

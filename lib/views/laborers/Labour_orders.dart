@@ -7,7 +7,6 @@ import '../services/user_session.dart';
 import '../services/api_config.dart';
 
 class LabourRequestOrdersPage extends StatelessWidget {
-  //final Map<String, dynamic> userData;
 
   const LabourRequestOrdersPage({
     Key? key,
@@ -49,7 +48,6 @@ class LabourRequestOrdersPage extends StatelessWidget {
             "Failed to load labour requests: ${response.statusCode}");
       }
     } catch (e) {
-      print("Error fetching labour requests: $e");
       throw Exception("Failed to load labour requests: $e");
     }
   }
@@ -60,7 +58,6 @@ class LabourRequestOrdersPage extends StatelessWidget {
       appBar: AppBar(
         title: const Text("Labour_Requests_Dashboard",
             style: TextStyle(fontWeight: FontWeight.bold, color: Colors.white)).tr(),
-        // centerTitle: true,
       ),
       body: FutureBuilder<List<Map<String, dynamic>>>(
         future: _fetchLabourRequests(),

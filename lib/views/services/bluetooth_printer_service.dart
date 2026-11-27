@@ -66,12 +66,10 @@ class BluetoothPrinterService {
     await PrintBluetoothThermal.disconnect;
     final connected =
         await PrintBluetoothThermal.connect(macPrinterAddress: macAddress);
-    debugPrint('[BluetoothPrinter] connect($macAddress) -> $connected');
     if (!connected) return false;
 
     await _rememberPrinter(macAddress);
     final written = await PrintBluetoothThermal.writeBytes(bytes);
-    debugPrint('[BluetoothPrinter] writeBytes(${bytes.length} bytes) -> $written');
     return written;
   }
 

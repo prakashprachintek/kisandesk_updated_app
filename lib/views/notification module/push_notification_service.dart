@@ -58,10 +58,7 @@ class PushNotificationService {
       sound: true,
     );
 
-    print("🔔 Permission: ${settings.authorizationStatus}");
-
     String? token = await _messaging.getToken();
-    print("🔥 FCM TOKEN: $token");
 
     // FCM tokens can rotate after login (app reinstall, data clear, token
     // expiry) — the backend only ever learns the token sent once at
@@ -74,7 +71,6 @@ class PushNotificationService {
     // FOREGROUND
     // ======================
     FirebaseMessaging.onMessage.listen((RemoteMessage message) {
-      print("📩 FOREGROUND MESSAGE");
 
       RingtoneService.start();
 
@@ -95,7 +91,6 @@ class PushNotificationService {
     // BACKGROUND CLICK
     // ======================
     FirebaseMessaging.onMessageOpenedApp.listen((RemoteMessage message) {
-      print("📩 CLICKED (background)");
       _handleNotificationTap(message);
     });
 
@@ -105,7 +100,6 @@ class PushNotificationService {
     RemoteMessage? initialMessage = await _messaging.getInitialMessage();
 
     if (initialMessage != null) {
-      print("📩 CLICKED (killed)");
       pendingNotificationData = initialMessage.data;
     }
   }
@@ -129,7 +123,6 @@ class PushNotificationService {
         body: jsonEncode({"_id": userId, "token": token}),
       );
     } catch (e) {
-      debugPrint("Failed to sync refreshed FCM token: $e");
     }
   }
 
@@ -299,5 +292,4 @@ Future<void> firebaseMessagingBackgroundHandler(RemoteMessage message) async {
     await PushNotificationService._showLocalNotification(message);
   }
 
-  print("📩 BACKGROUND MESSAGE: ${message.data}");
 }

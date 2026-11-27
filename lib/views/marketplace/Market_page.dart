@@ -119,14 +119,12 @@ class _MarketPageState extends State<MarketPage>
   Future<void> _initHiveAndFetch() async {
     await Hive.initFlutter();
     cacheBox = await Hive.openBox('market_posts_box');
-    print('📦 Hive box opened: market_posts_box');
     await _loadFromCacheOrFetch();
   }
 
   Future<void> _closeHiveBox() async {
     if (Hive.isBoxOpen('market_posts_box')) {
       await cacheBox.close();
-      print('📕 Cache box closed');
     }
   }
 
@@ -135,7 +133,6 @@ class _MarketPageState extends State<MarketPage>
       setState(() {
         selectedCategory = category;
         selectedSubCategory = '';
-        print('🔄 Switching to category: $selectedCategory');
       });
       _loadFromCacheOrFetch();
     }
@@ -148,7 +145,6 @@ class _MarketPageState extends State<MarketPage>
     if (selectedSubCategory != newSubCategory) {
       setState(() {
         selectedSubCategory = newSubCategory;
-        print('🔄 Switching to subcategory: $selectedSubCategory');
       });
       _performSearchAndFilter();
     }
@@ -178,7 +174,6 @@ class _MarketPageState extends State<MarketPage>
           const cacheDuration = Duration(hours: 24);
 
           if (now.difference(lastUpdatedTime) < cacheDuration) {
-            print('✅ Cache hit for $cacheKey, timestamp: $cachedTimestamp');
             final castedData = (cachedData as List)
                 .map((item) => (item as Map).cast<String, dynamic>())
                 .toList();
@@ -193,17 +188,13 @@ class _MarketPageState extends State<MarketPage>
               _performSearchAndFilter();
             }
             if (now.difference(lastUpdatedTime) > const Duration(hours: 23)) {
-              print(
-                  '🔄 Cache near expiration, fetching in background for $selectedCategory');
               _fetchMarketPosts(isBackground: true);
             }
             return;
           }
         }
       }
-      print('❌ Cache miss or stale for $cacheKey, fetching from API');
     } catch (e) {
-      print('⚠️ Error reading cache for $cacheKey: $e');
     }
 
     await _fetchMarketPosts();
@@ -218,7 +209,6 @@ class _MarketPageState extends State<MarketPage>
     }
 
     const String url = '${KD.api}/admin/getAll_market_post';
-    print('🌐 Fetching from API for category: $selectedCategory');
     try {
       final response = await http
           .post(
@@ -263,7 +253,6 @@ class _MarketPageState extends State<MarketPage>
           await cacheBox.put(cacheKey, fetchedItems);
           final now = DateTime.now().toString();
           await cacheBox.put(timestampKey, now);
-          print('💾 Cached data for $cacheKey at $now');
 
           if (mounted) {
             setState(() {
@@ -276,7 +265,6 @@ class _MarketPageState extends State<MarketPage>
             _performSearchAndFilter();
           }
         } else {
-          print('⚠️ No results found in API response: ${response.body}');
           if (mounted) {
             setState(() {
               isLoading = false;
@@ -287,7 +275,6 @@ class _MarketPageState extends State<MarketPage>
         throw Exception('Failed to load posts: ${response.statusCode}');
       }
     } catch (e) {
-      print('❌ Error fetching market posts for $selectedCategory: $e');
       if (mounted) {
         setState(() {
           isLoading = false;
@@ -307,7 +294,6 @@ class _MarketPageState extends State<MarketPage>
       final cachedData = cacheBox.get(cacheKey);
       final cachedTimestamp = cacheBox.get(timestampKey);
       if (cachedData != null && cachedTimestamp != null && cachedData is List) {
-        print('✅ Loaded cached data on failure for $cacheKey');
         final castedData = (cachedData as List)
             .map((item) => (item as Map).cast<String, dynamic>())
             .toList();
@@ -321,7 +307,6 @@ class _MarketPageState extends State<MarketPage>
           });
         }
       } else {
-        print('❌ No valid cached data for $cacheKey');
         if (mounted) {
           setState(() {
             marketItems = [];
@@ -330,7 +315,6 @@ class _MarketPageState extends State<MarketPage>
         }
       }
     } catch (e) {
-      print('⚠️ Error loading cache on failure for $cacheKey: $e');
       if (mounted) {
         setState(() {
           marketItems = [];
@@ -353,8 +337,6 @@ class _MarketPageState extends State<MarketPage>
                 item['postType']?.toString().toLowerCase() ==
                 selectedSubCategory.toLowerCase())
             .toList();
-        print(
-            '⚙️ Sub-filter applied: $selectedSubCategory, ${filteredList.length} items found');
       }
     }
 
@@ -364,7 +346,6 @@ class _MarketPageState extends State<MarketPage>
           .where(
               (item) => item['name'].toString().toLowerCase().contains(query))
           .toList();
-      print('🔍 Search applied: $query, ${filteredList.length} items found');
     }
 
     if (selectedFilter == 'Price: Low to High') {
@@ -523,7 +504,6 @@ class _MarketPageState extends State<MarketPage>
                   'last_updated_${selectedCategory.isEmpty ? 'all' : selectedCategory}';
               await cacheBox.delete(cacheKey);
               await cacheBox.delete(timestampKey);
-              print('🗑️ Cache cleared for $cacheKey on refresh');
               await _fetchMarketPosts();
             },
             child: Column(
@@ -583,19 +563,6 @@ class _MarketPageState extends State<MarketPage>
                       ),
                     ),
                   ),
-                // if (lastUpdated != null)
-                //   Padding(
-                //     padding: const EdgeInsets.all(8.0),
-                //     child: Text(
-                //       isOffline
-                //           ? "Showing cached data (Last updated: $lastUpdated). Pull to refresh."
-                //           : "Last updated: $lastUpdated",
-                //       style: TextStyle(
-                //         fontSize: 12,
-                //         color: isOffline ? Colors.red : Colors.grey[600],
-                //       ),
-                //     ),
-                //   ),
                 Expanded(
                   child: isLoading
                       ? const Center(child: CircularProgressIndicator())

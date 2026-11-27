@@ -100,7 +100,6 @@ class ApiErrorHandler {
 
     if (enableLogging) {
       // ignore: avoid_print
-      print('❌ API ERROR [$statusCode]: $message\n➡️ Endpoint: $endpoint');
     }
 
     return ApiError(

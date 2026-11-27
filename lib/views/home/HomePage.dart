@@ -19,7 +19,6 @@ import 'package:mainproject1/src/core/constant/api_constants.dart';
 import 'package:mainproject1/src/shared/presentation/widgets/flutter_inappwebview.dart';
 import 'package:mainproject1/views/home/app_settings.dart';
 import 'package:mainproject1/views/home/list_my_machinery_page.dart';
-// import 'package:mainproject1/views/laborers/List_of_labours.dart'; // Labours category temporarily disabled
 import '../marketing/showroom_machines_page.dart';
 import '../home/listmymachines.dart';
 import '../partner/fpo_inventory_dashboard.dart';
@@ -59,7 +58,6 @@ import '../services/user_session.dart';
 import 'package:image_picker/image_picker.dart';
 import 'dart:io';
 import '../mandi/mandiService.dart';
-// import '../doctor/doctor_page.dart'; // Doctors category temporarily disabled
 import '../machinery/machinery_rent_page.dart';
 import 'package:get/get.dart' hide Trans;
 import '../notification module/push_notification_service.dart';
@@ -251,28 +249,16 @@ Future<List<MarketPost>> fetchMarketPosts() async {
   try {
     final url = '${KD.api}/admin/getAll_market_post';
 
-    print("========== MARKET API ==========");
-    print("KD.api => ${KD.api}");
-    print("FULL URL => $url");
-
     final response = await http.post(Uri.parse(url));
-
-    print("STATUS CODE => ${response.statusCode}");
-    print("RESPONSE BODY => ${response.body}");
-    print("================================");
-    //final response =
-    // await http.post(Uri.parse('${KD.api}/admin/getAll_market_post'));
 
     if (response.statusCode == 200) {
       final Map<String, dynamic> json = jsonDecode(response.body);
       final List<dynamic> results = json['results'];
       return results.map((item) => MarketPost.fromJson(item)).toList();
     } else {
-      print('API Error: ${response.statusCode}');
       throw Exception('Failed_to_load_market_posts');
     }
   } catch (e) {
-    print('Exception while fetching : $e');
     throw e;
   }
 }
@@ -557,7 +543,6 @@ class _HomePageState extends State<HomePage> {
         isWalletLoading = false;
       });
 
-      debugPrint("Wallet fetch error: $e");
     }
   }
 
@@ -700,7 +685,6 @@ class _HomePageState extends State<HomePage> {
       setState(() {
         _locationName = tr("Location_Error");
       });
-      print(tr("Error fetching location: $e"));
     }
   }
 
@@ -1309,20 +1293,6 @@ class _HomePageState extends State<HomePage> {
                                   },
                                 ),
                               ),
-                              /*
-                            IconButton(
-                              icon: Icon(Icons.favorite_border,
-                                  color: Colors.white),
-                              onPressed: () {
-                                Navigator.push(
-                                  context,
-                                  MaterialPageRoute(
-                                      builder: (context) =>
-                                          FavoritePage(favoriteItems: [])),
-                                );
-                              },
-                            ),
-                            */
                               Stack(
                                 clipBehavior: Clip.none,
                                 children: [
@@ -1390,9 +1360,6 @@ class _HomePageState extends State<HomePage> {
                         padding: const EdgeInsets.all(16.0),
                         child: Column(
                           children: [
-                            // // 0) Mandi Rates Carousel
-                            // _buildMandiRatesCarousel(),
-                            // SizedBox(height: 16),
 
                             // 1) Carousel (Farmer accounts only)
                             if (_isFarmerCategory) ...[
@@ -1432,7 +1399,6 @@ class _HomePageState extends State<HomePage> {
                                 ),
                               ],
                             ),
-                            //SizedBox(height: 8),
                             FutureBuilder<List<MarketPost>>(
                               future: marketPostsFuture,
                               builder: (context, snapshot) {
@@ -1523,7 +1489,6 @@ class _HomePageState extends State<HomePage> {
                               },
                             )
 
-                            //SizedBox(height: 16),
                           ],
                         ),
                       ),
@@ -1611,7 +1576,6 @@ class _HomePageState extends State<HomePage> {
                     begin: Alignment.topLeft,
                     end: Alignment.bottomRight,
                   ),
-                  //color: Colors.white,
                   borderRadius: BorderRadius.circular(12),
                   border: Border.all(
                     color: Colors.green,
@@ -2203,9 +2167,6 @@ class _HomePageState extends State<HomePage> {
 
                   const SizedBox(height: 28),
 
-                  // TYPING TEXT EFFECT
-                  //rfinal localizedText = tr("Coming_Soon");
-
                   TweenAnimationBuilder<int>(
                     tween: IntTween(
                       begin: 0,
@@ -2320,152 +2281,4 @@ class _HomePageState extends State<HomePage> {
   }
 }
 
-/* if (index == 0) {
-      Navigator.push(context,
-          MaterialPageRoute(builder: (context) => LabourBookingPage()));
-      //userData: widget.userData ?? {}, phoneNumber: "")));
-    } else if (index == 1) {
-      Navigator.push(context,
-          MaterialPageRoute(builder: (context) => MachineryRentPage()));
-    } else if (index == 2) {
-      Navigator.push(
-          context, MaterialPageRoute(builder: (context) => ComingSoonPage()));
-    } else if (index == 3) {
-      Navigator.push(
-          context, MaterialPageRoute(builder: (context) => DoctorPage()));
-    } else if (index == 4) {
-      Navigator.push(
-          context, MaterialPageRoute(builder: (context) => ComingSoonPage()));
-    } else if (index == 5) {
-      Navigator.push(
-          context, MaterialPageRoute(builder: (context) => ComingSoonPage()));
-    }
-  }*/
-
 /// A simple card for categories
-/*class _CategoryCard extends StatelessWidget {
-  final String imageUrl;
-  final String label;
-  final VoidCallback onTap;
-
-  const _CategoryCard({
-    Key? key,
-    required this.imageUrl,
-    required this.label,
-    required this.onTap,
-  }) : super(key: key);
-
-  @override
-  Widget build(BuildContext context) {
-    return GestureDetector(
-      onTap: onTap,
-      child: Container(
-        height: 280,
-        decoration: BoxDecoration(
-          color: Colors.white,
-          borderRadius: BorderRadius.circular(15),
-          boxShadow: [
-            BoxShadow(
-              color: Colors.black.withOpacity(0.2),
-              spreadRadius: 1,
-              blurRadius: 5,
-              offset: Offset(3, 3),
-            ),
-          ],
-        ),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            // top image
-            Expanded(
-              flex: 7,
-              child: Padding(
-                padding: const EdgeInsets.all(3.0),
-                child: ClipRRect(
-                  borderRadius: BorderRadius.circular(15),
-                  child: Image.asset(
-                    imageUrl,
-                    fit: BoxFit.cover,
-                    width: double.infinity,
-                    height: double.infinity,
-                  ),
-                ),
-              ),
-            ),
-            // label
-            Expanded(
-              flex: 3,
-              child: Container(
-                padding: const EdgeInsets.symmetric(vertical: 8),
-                alignment: Alignment.center,
-                child: Text(
-                  label,
-                  style: TextStyle(
-                    color: Colors.black,
-                    fontSize: 14,
-                    fontWeight: FontWeight.bold,
-                  ),
-                ),
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-/// A small item model for "Deals"/"Recommended"
-class _SimpleItem {
-  final String title;
-  final String price;
-  final String image;
-
-  _SimpleItem({
-    required this.title,
-    required this.price,
-    required this.image,
-  });
-}
-
-class MarketPost {
-  final String title;
-  final String price;
-  final String imageUrl;
-  final String location;
-  final String description;
-  final String review;
-  final String FarmerName;
-  final String phone;
-
-  MarketPost({
-    required this.title,
-    required this.price,
-    required this.imageUrl,
-    required this.location,
-    required this.description,
-    required this.review,
-    required this.FarmerName,
-    required this.phone,
-  });
-
-  factory MarketPost.fromJson(Map<String, dynamic> json) {
-    var farmer =
-        (json['farmerDetails'] != null && json['farmerDetails'].isNotEmpty)
-            ? json['farmerDetails'][0]
-            : null;
-
-    String imageUrl =
-        json['post_url'] ?? 'assets/market1.webp'; // Use post_url with fallback
-    return MarketPost(
-      title: json['post_name'] ?? 'No Title',
-      price: (json['price'] ?? '0').toString(),
-      imageUrl: imageUrl,
-      location: json['village'] ?? 'Unknown',
-      description: json['description'] ?? 'No description',
-      review: json['review'] ?? 'N/A',
-      FarmerName: farmer != null ? farmer['full_name'] ?? 'N/A' : 'N/A',
-      phone: farmer != null ? farmer['phone'] ?? 'N/A' : 'N/A',
-    );
-  }
-}*/

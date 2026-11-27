@@ -65,8 +65,6 @@ class ApiClient {
     }
   }
 
-
-
   /// Helper: Resolve full URL dynamically
   String _resolveUrl(String path, String? customBaseUrl) {
     if (customBaseUrl != null && customBaseUrl.isNotEmpty) {

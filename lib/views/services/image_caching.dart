@@ -36,7 +36,6 @@ class CachedImageWidget extends StatelessWidget {
         height: height,
         color: Colors.grey[300], // Background color while loading
         child: const Center(
-          //child: CircularProgressIndicator(strokeWidth: 2),
         ),
       ),
 

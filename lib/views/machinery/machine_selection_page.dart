@@ -151,7 +151,6 @@ final nameEnglish =
                             children: [
                               /// IMAGE
                               Positioned.fill(
-                                //child: networkImage(m["image"]),
                                 child: CachedImageWidget(
                                   imageUrl: m["image"] ?? "",
                                   width: double.infinity,

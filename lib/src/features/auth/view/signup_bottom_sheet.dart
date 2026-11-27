@@ -101,7 +101,6 @@ class _SignupBottomSheetState extends State<SignupBottomSheet> {
 
       if (mounted) setState(() => _locationDataLoaded = true);
     } catch (e) {
-      debugPrint('Failed to load location data: $e');
     }
   }
 
@@ -296,7 +295,6 @@ class _SignupBottomSheetState extends State<SignupBottomSheet> {
             isError: true);
       }
     } catch (e) {
-      debugPrint("Error getting pincode: $e");
       if (mounted) {
         setState(() => isLoadingPincode = false);
         showAppMessageDialog(context,
@@ -359,7 +357,6 @@ class _SignupBottomSheetState extends State<SignupBottomSheet> {
         isLoadingLocationDetails = false;
       });
     } catch (e) {
-      debugPrint('Pincode lookup failed: $e');
       if (mounted) setState(() => isLoadingLocationDetails = false);
     }
   }

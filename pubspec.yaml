@@ -147,24 +147,7 @@ flutter:
     - assets/
     - assets/dashboard/
     - assets/alert.mp3
-    - assets/FPO.webp
-    - assets/nisarga.jpg
-    - assets/iffxo.webp
-    - assets/emate.webp
-    - assets/agro.webp
-    - assets/agro2.webp
-    - assets/agro3.webp
-    - assets/jai.webp
-    - assets/pro.webp
-    - assets/credit.webp
-    - assets/tata.webp
-    - assets/cuc.webp
-    - assets/profile.jpg
-    - assets/doctor_placeholder.png
-    - assets/doctor_placeholder.webp
     - assets/homen.webp
-    - assets/car1.webp
-    - assets/car4.jpg
     - assets/Machinen.png
     - assets/cropn.png
     - assets/cattlen.png
@@ -190,14 +173,11 @@ flutter:
     - assets/irrigationland.png
     - assets/DryLand.png
     - assets/machinerynew.png
-    - assets/Laboursnew.png
     - assets/fertilizersnew.png
-    - assets/doctorsnew.png
 
     - assets/machines.webp
 
 
-    - assets/Labor.jpeg
   
     - assets/lang/en.json
     - assets/lang/kn.json
@@ -205,25 +185,19 @@ flutter:
     - assets/lang/mr.json
     - assets/loadLocation_data.json
    
-    - assets/image1.webp
     
     - assets/image3.jpg
     
     
     - assets/New_logo.png
     - assets/lang.png
-    - assets/language.png
 
-    - assets/fertilizers.jpg
-    - assets/veterinary.webp
-    - assets/loan.webp
     - assets/paddy1.png
     - assets/paddy2.jpg
     - assets/paddy3.jpg
     - assets/Female.png
     - assets/Male.png
     - assets/paddy4.jpg
-    - assets/doctor_default.jpg
     - assets/govtschemes.png
 
     - assets/land1.jpg
@@ -237,11 +211,9 @@ flutter:
 
     - assets/animations/login.json
     - assets/animations/lock.json
-    - assets/animations/location.json
     - assets/animations/coming_soon.json
     - assets/animations/contact_us.json
  
-    - assets/farmer.png 
 
     # machinery
     - assets/machinery/machine_type/harvester.jpg
@@ -249,7 +221,6 @@ flutter:
     - assets/machinery/machine_type/rotavator.jpg
     - assets/machinery/machine_type/tractor.jpg
 
-    - assets/privacy_policy.txt
 
     - assets/fonts/NotoSans-Regular.ttf
     - assets/fonts/NotoSans-Bold.ttf

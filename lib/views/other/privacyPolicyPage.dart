@@ -112,7 +112,6 @@ If you have any questions or suggestions about our Privacy Policy, do not hesita
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    // const SizedBox(height: 16),
                     Text(
                       intro,
                       textAlign: TextAlign.justify,

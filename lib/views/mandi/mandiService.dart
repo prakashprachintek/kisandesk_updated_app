@@ -30,7 +30,6 @@ Future<List<MandiRate>> fetchTopMandiRates() async {
   final String apiUrl =
       '${KD.api}/admin/fetch_mandi_rates';
 
-
   final response = await http.post(Uri.parse(apiUrl));
   if (response.statusCode == 200) {
     final data = json.decode(response.body);

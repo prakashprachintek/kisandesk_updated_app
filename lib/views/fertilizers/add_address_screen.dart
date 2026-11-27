@@ -6,7 +6,6 @@ import 'address_model.dart';
 import 'address_service.dart';
 import 'fertilizer_ui.dart';
 
-
 class AddAddressScreen extends StatefulWidget {
   final Address? existingAddress;
 

@@ -106,7 +106,6 @@ Future<Map<String, dynamic>?> uploadImageDialog({
                 };
               }
             } catch (e, st) {
-              debugPrint('Upload exception: $e\n$st');
               return {'success': false, 'message': 'Error: $e'};
             } finally {
               if (context.mounted) setState(() => isUploading = false);

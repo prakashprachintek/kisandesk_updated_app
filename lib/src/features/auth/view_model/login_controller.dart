@@ -12,7 +12,6 @@ class LoginController extends GetxController {
   final AuthRepository _repo;
   LoginController(this._repo);
 
-
   var isLoading = false.obs;
   var isPhoneValid = false.obs;
   String? phoneError;

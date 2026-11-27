@@ -104,7 +104,6 @@ class _MandiRatesPageState extends State<MandiRatesPage>
         });
       }
     } catch (e) {
-      print("Cache error: $e");
       setState(() {
         isLoadingList = true;
       });
@@ -301,16 +300,6 @@ class _MandiRatesPageState extends State<MandiRatesPage>
                 ],
               ),
               const SizedBox(height: 10),
-              /*
-              if (lastUpdated != null)
-                Padding(
-                  padding: const EdgeInsets.symmetric(vertical: 8.0),
-                  child: Text(
-                    isOffline ? "Showing cached data (Last updated: $lastUpdated).".tr() : "Last updated: $lastUpdated".tr(),
-                    style: TextStyle(fontSize: 14, color: isOffline ? Colors.red : Colors.grey[600]),
-                  ),
-                ),
-                */
               const SizedBox(height: 10),
               isLoadingList && mandiData.isEmpty
                   ? const Center(child: CircularProgressIndicator(color: Color(0xFF00AD83)))

@@ -63,7 +63,6 @@ class _MobileVerificationScreenState extends State<MobileVerificationScreen> {
       );
 
       final data = jsonDecode(response.body);
-      print("API1 Response: $data");
 
       if (response.statusCode == 200) {
         if (data["status"] == "success") {
@@ -75,7 +74,6 @@ class _MobileVerificationScreenState extends State<MobileVerificationScreen> {
           );
         } else if (data["status"] == "failed") {
           try {
-            // await showSignupDialog(context, phone);
             showModalBottomSheet(
               context: context,
               isScrollControlled: true,
@@ -89,7 +87,6 @@ class _MobileVerificationScreenState extends State<MobileVerificationScreen> {
               builder: (_) => SignupBottomSheet(phone: phone),
             );
           } catch (e) {
-            print("Signup dialog error: $e");
             showAppMessageDialog(context,
                 message: tr("Something_went_wrong._Try_again."),
                 isError: true);
@@ -114,7 +111,6 @@ class _MobileVerificationScreenState extends State<MobileVerificationScreen> {
     super.initState();
     phoneController.addListener(() {
       final phone = phoneController.text.trim();
-      print("Phone input: $phone, Valid: ${isValid10Digit(phone)}");
       setState(() {
         isPhoneValid = isValid10Digit(phone);
         if (isPhoneValid) {

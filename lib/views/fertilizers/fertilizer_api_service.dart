@@ -125,7 +125,6 @@ class FertilizerApiService {
         throw Exception('Server returned ${response.statusCode}');
       }
     } catch (e) {
-      debugPrint('addRating error: $e');
       rethrow;
     }
   }
@@ -146,11 +145,9 @@ class FertilizerApiService {
         final offerResponse = OfferResponse.fromJson(jsonData);
         return offerResponse.offers;
       } else {
-        debugPrint('Failed to load offers: ${response.statusCode}');
         return [];
       }
     } catch (e) {
-      debugPrint('Error fetching offers: $e');
       return [];
     }
   }

@@ -78,11 +78,6 @@ Future<void> generateAndSaveInvoice(
                           style: pw.TextStyle(font: boldUnicodeFont)),
                       pw.Text('Date: ${order.formatDate()}',
                           style: pw.TextStyle(font: boldUnicodeFont)),
-                      // pw.Text('Status: ${order.status}',
-                      //     style: pw.TextStyle(
-                      //       font: boldUnicodeFont,
-                      //       fontSize: 14,
-                      //     )),
                     ],
                   ),
                   pw.SizedBox(

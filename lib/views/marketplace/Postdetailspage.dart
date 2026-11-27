@@ -33,7 +33,6 @@ class Postdetailspage extends StatefulWidget {
 class _PostdetailspageState extends State<Postdetailspage> {
   final double _selectedRating = 0.0;
 
-
   void _shareProductDetails() {
     String productDetails = 'Check out this machinery: ${widget.name}\n'
         'Price: ${widget.price}\n'
@@ -45,7 +44,6 @@ class _PostdetailspageState extends State<Postdetailspage> {
 
     Share.share(productDetails);
   }
-
 
   Widget _buildDetailRow({required IconData icon, required String label, required String value}) {
     return Padding(
@@ -99,16 +97,6 @@ class _PostdetailspageState extends State<Postdetailspage> {
                 height: 240,
               ),
             ),
-            // Container(
-            //   height: 240,
-            //   decoration: BoxDecoration(
-            //     borderRadius: BorderRadius.circular(12),
-            //     image: DecorationImage(
-            //       image: NetworkImage(widget.imagePath),
-            //       fit: BoxFit.cover,
-            //     ),
-            //   ),
-            // ),
             const SizedBox(height: 30), 
             Align(
               alignment: Alignment.center,

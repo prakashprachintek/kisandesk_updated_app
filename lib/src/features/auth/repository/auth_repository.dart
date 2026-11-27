@@ -17,14 +17,4 @@ class AuthRepository {
     return jsonDecode(response.body);
   }
 
-  // Future<Map<String, dynamic>> insertUser(Map<String, dynamic> body) async {
-  //   final url = Uri.parse("${KD.api}/user/insert_user");
-  //   final response = await http.post(
-  //     url,
-  //     headers: {"Content-Type": "application/json"},
-  //     body: jsonEncode(body),
-  //   );
-  //
-  //   return jsonDecode(response.body);
-  // }
 }

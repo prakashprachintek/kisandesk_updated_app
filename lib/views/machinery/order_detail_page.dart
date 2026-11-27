@@ -120,7 +120,6 @@ class _OrderDetailPageState extends State<OrderDetailPage> {
           isExpired = true;
         }
       } catch (e) {
-        print("Work date parse error: $e");
       }
     }
 
@@ -347,7 +346,6 @@ Future<void> _cancelOrder() async {
                     ),
                   ),
                 ),
-                //const SizedBox(height: 10),
                 _row("Order ID", orderId, Icons.receipt),
                 _row("Owner", owner, Icons.person),
                 GestureDetector(

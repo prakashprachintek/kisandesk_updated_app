@@ -140,16 +140,11 @@ class _AddSalesEntryPageState extends State<AddSalesEntryPage> {
   Future<List<FarmerLookupResult>> _searchFarmers(String query) async {
     const url = "${KD.api}/user/search_farmers";
     final body = jsonEncode({"search": query});
-    debugPrint('[AddSalesEntry] REQUEST POST $url\nheaders: ${KD.headers}\nbody: $body');
 
     final response = await http.post(
       Uri.parse(url),
       headers: KD.headers,
       body: body,
-    );
-
-    debugPrint(
-      '[AddSalesEntry] RESPONSE ${response.statusCode}\nbody: ${response.body}',
     );
 
     Map<String, dynamic>? data;
@@ -195,16 +190,11 @@ class _AddSalesEntryPageState extends State<AddSalesEntryPage> {
       "workCategory": "",
       "workSubCategory": [],
     });
-    debugPrint('[AddSalesEntry] REQUEST POST $url\nheaders: ${KD.headers}\nbody: $body');
 
     final insertResponse = await http.post(
       Uri.parse(url),
       headers: KD.headers,
       body: body,
-    );
-
-    debugPrint(
-      '[AddSalesEntry] RESPONSE ${insertResponse.statusCode}\nbody: ${insertResponse.body}',
     );
 
     Map<String, dynamic>? insertData;
@@ -367,21 +357,11 @@ class _AddSalesEntryPageState extends State<AddSalesEntryPage> {
       };
 
       const url = "${KD.api}/fertilizer/book_fertilizer";
-      debugPrint(
-        '[AddSalesEntry] REQUEST POST $url\n'
-        'headers: ${KD.headers}\n'
-        'body: ${jsonEncode(payload)}',
-      );
 
       final response = await http.post(
         Uri.parse(url),
         headers: KD.headers,
         body: jsonEncode(payload),
-      );
-
-      debugPrint(
-        '[AddSalesEntry] RESPONSE ${response.statusCode}\n'
-        'body: ${response.body}',
       );
 
       // The server responding at all — even with an error status, or a
@@ -425,7 +405,6 @@ class _AddSalesEntryPageState extends State<AddSalesEntryPage> {
         await showAppMessageDialog(context, message: message, isError: true);
       }
     } catch (e) {
-      debugPrint('[AddSalesEntry] EXCEPTION $e');
       if (!mounted) return;
       await showAppMessageDialog(
         context,

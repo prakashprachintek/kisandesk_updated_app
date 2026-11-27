@@ -28,11 +28,9 @@ class ModuleService {
         }
         return {}; 
       } else {
-        print('Failed to load module status: ${response.statusCode}');
         return {}; 
       }
     } catch (e) {
-      print('Network or parsing error fetching module status: $e');
       return {}; 
     }
   }

@@ -375,7 +375,6 @@ class _BookPageState extends State<BookPage> {
         SizedBox(
           height: 230,
           width: double.infinity,
-          //child: networkImage(widget.machineData["image"]),
           child: CachedImageWidget(
             imageUrl: widget.machineData["image"] ?? "",
             width: double.infinity,
@@ -518,7 +517,6 @@ class _BookPageState extends State<BookPage> {
                             height: double.infinity,
                             fit: BoxFit.cover,
                           ),
-                          //child: networkImage(w["image"]),
                         ),
                         Positioned.fill(
                           child: Container(

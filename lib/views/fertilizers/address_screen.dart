@@ -53,8 +53,6 @@ class _AddressScreenState extends State<AddressScreen> {
           : CartService().getCart(),
     ]);
     _initializeDefaultAddress();
-    // Offers carousel is commented out (see build()) — no need to fetch it.
-    // _offersFuture = FertilizerApiService().fetchFertilizerOffers();
   }
 
   Future<void> _loadDiscount() async {
@@ -196,7 +194,6 @@ final finalAmount = cart.totalCartValue - discountAmount;
                 })
             .toList(),
             amount: finalAmount.toStringAsFixed(0),
-        //amount: cart.totalCartValue.toStringAsFixed(0),
         address: addressString,
       );
 
@@ -251,16 +248,12 @@ final finalAmount = cart.totalCartValue - discountAmount;
         );
       }
     } catch (e) {
-      debugPrint('Place Order Exception: $e');
       if (!mounted) return;
       await showAppMessageDialog(context, message: 'Error: $e', isError: true);
     } finally {
       if (mounted) setState(() => _isLoading = false);
     }
   }
-
-  // Was used by the (now commented-out) offers carousel.
-  // late Future<List<Offer>> _offersFuture;
 
   @override
   Widget build(BuildContext context) {
@@ -294,7 +287,6 @@ final finalAmount = cart.totalCartValue - discountAmount;
 
                 final cart =
                     snapshot.data ?? Cart(items: [], totalCartValue: 0.0);
-                //final totalAmount = cart.totalCartValue;
                 final totalAmount = cart.totalCartValue;
 
 final discountAmount =
@@ -312,118 +304,6 @@ final finalAmount = totalAmount - discountAmount;
                       // OFFERS CAROUSEL — commented out, banner removed from
                       // the Delivery & Payment page per product request.
                       // -------------------------
-                      /*
-                      SizedBox(
-                        height: h * 0.13,
-                        child: FutureBuilder<List<Offer>>(
-                          future: _offersFuture,
-                          builder: (context, snapshot) {
-                            if (snapshot.connectionState ==
-                                ConnectionState.waiting) {
-                              return const Center(
-                                child: CircularProgressIndicator(
-                                    color: Colors.green),
-                              );
-                            }
-
-                            final offers = snapshot.data ?? [];
-
-                            final displayOffers = offers.isEmpty
-                                ? [
-                                    Offer(
-                                      title: "Exclusive Offer",
-                                      message: "Get additional savings",
-                                      code: "",
-                                      amount: "0",
-                                    ),
-                                    Offer(
-                                      title: "Best Price Guaranteed",
-                                      message: "Unbeatable prices",
-                                      code: "",
-                                      amount: "0",
-                                    ),
-                                  ]
-                                : offers;
-
-                            final colorPairs = [
-                              [Colors.pink, Colors.purple],
-                              [Colors.orange, Colors.red],
-                              [Colors.blue, Colors.teal],
-                              [Colors.green, Colors.lightGreen],
-                              [Colors.purple, Colors.indigo],
-                            ];
-
-                            return CarouselSlider(
-                              options: CarouselOptions(
-                                height: h * 0.13,
-                                autoPlay: true,
-                                enlargeCenterPage: true,
-                                viewportFraction: 1.0,
-                                autoPlayInterval: const Duration(seconds: 4),
-                              ),
-                              items: displayOffers.asMap().entries.map((entry) {
-                                final index = entry.key;
-                                final offer = entry.value;
-                                final colors =
-                                    colorPairs[index % colorPairs.length];
-
-                                return Container(
-                                  width: w,
-                                  margin: EdgeInsets.symmetric(
-                                      horizontal: w * 0.02),
-                                  decoration: BoxDecoration(
-                                    borderRadius: BorderRadius.circular(16),
-                                    gradient: LinearGradient(
-                                      colors: colors,
-                                      begin: Alignment.topLeft,
-                                      end: Alignment.bottomRight,
-                                    ),
-                                    boxShadow: [
-                                      BoxShadow(
-                                        color: Colors.black.withOpacity(0.12),
-                                        blurRadius: 8,
-                                        offset: const Offset(0, 4),
-                                      ),
-                                    ],
-                                  ),
-                                  child: Padding(
-                                    padding: EdgeInsets.all(w * 0.04),
-                                    child: FittedBox(
-                                      fit: BoxFit.scaleDown,
-                                      alignment: Alignment.centerLeft,
-                                      child: Column(
-                                        crossAxisAlignment:
-                                            CrossAxisAlignment.start,
-                                        children: [
-                                          Text(
-                                            offer.title,
-                                            style: TextStyle(
-                                              fontSize: h * 0.02,
-                                              fontWeight: FontWeight.bold,
-                                              color: Colors.white,
-                                            ),
-                                          ),
-                                          SizedBox(height: h * 0.005),
-                                          Text(
-                                            offer.message,
-                                            style: TextStyle(
-                                              fontSize: h * 0.016,
-                                              color: Colors.white70,
-                                            ),
-                                          ),
-                                        ],
-                                      ),
-                                    ),
-                                  ),
-                                );
-                              }).toList(),
-                            );
-                          },
-                        ),
-                      ),
-
-                      SizedBox(height: h * 0.02),
-                      */
 
                       // -------------------------
                       // ADDRESS CARD (same code, just spacing updated)
@@ -592,7 +472,6 @@ final finalAmount = totalAmount - discountAmount;
                             shape: RoundedRectangleBorder(
                                 borderRadius: BorderRadius.circular(16)),
                             child: ExpansionTile(
-                              // collapsedBackgroundColor: Colors.green.shade50,
                               backgroundColor: Colors.green.shade50,
                               tilePadding: const EdgeInsets.symmetric(
                                   horizontal: 20, vertical: 8),

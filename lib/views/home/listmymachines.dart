@@ -52,12 +52,10 @@ class _ListMyMachinesPageState extends State<ListMyMachinesPage> {
         if (mounted) setState(() => machineryImages = map);
       }
     } catch (e) {
-      print("Machinery Images Error: $e");
     }
   }
 
   Future<void> deleteMachine(String machineId) async {
-    print("Deleting Machine ID: $machineId");
 
     try {
       final response = await http.post(
@@ -67,9 +65,6 @@ class _ListMyMachinesPageState extends State<ListMyMachinesPage> {
           "_id": machineId,
         }),
       );
-
-      print("Delete Status Code: ${response.statusCode}");
-      print("Delete Response: ${response.body}");
 
       final data = jsonDecode(response.body);
 
@@ -87,7 +82,6 @@ class _ListMyMachinesPageState extends State<ListMyMachinesPage> {
             isError: true);
       }
     } catch (e) {
-      print("Delete Error: $e");
 
       showAppMessageDialog(context,
           message: "Something_went_wrong_while_deleting.".tr(), isError: true);
@@ -121,8 +115,6 @@ class _ListMyMachinesPageState extends State<ListMyMachinesPage> {
   }
 
   Future<void> fetchMachines() async {
-    print("Full session data: ${UserSession.user}");
-    print("Session _id: ${UserSession.userId}");
     final String? farmerId = UserSession.userId;
 
     if (farmerId == null) {
@@ -173,8 +165,6 @@ class _ListMyMachinesPageState extends State<ListMyMachinesPage> {
 
       final data = jsonDecode(res.body);
 
-      print("MASTER DATA RESPONSE: $data");
-
       if (res.statusCode == 200 && data["status"] == "success") {
         // Get machinery list
         final List machineryList = data["results"][0]["machinery_type"];
@@ -190,7 +180,6 @@ class _ListMyMachinesPageState extends State<ListMyMachinesPage> {
         }
       }
     } catch (e) {
-      print("Master Data Error: $e");
     }
 
     return [];
@@ -210,8 +199,6 @@ class _ListMyMachinesPageState extends State<ListMyMachinesPage> {
 
       final data = jsonDecode(response.body);
 
-      print("UPDATE RESPONSE: $data");
-
       if (response.statusCode == 200 && data["status"] == "success") {
         setState(() {
           final index = machines.indexWhere((m) => m["_id"] == machineId);
@@ -227,7 +214,6 @@ class _ListMyMachinesPageState extends State<ListMyMachinesPage> {
         );
       }
     } catch (e) {
-      print("Update Error: $e");
     }
   }
 

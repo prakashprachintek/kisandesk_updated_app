@@ -14,7 +14,6 @@ Future<Map<String, dynamic>> loadLocationJson() async {
 }
 
 Future<void> showSignupDialog(BuildContext context, String phone) async {
-  print("Dialog loaded");
   final TextEditingController _nameController = TextEditingController();
   final TextEditingController _pincodeController = TextEditingController();
   final _formKey = GlobalKey<FormState>();
@@ -446,9 +445,7 @@ Future<void> showSignupDialog(BuildContext context, String phone) async {
   );
 }
 
-
 Future<void> showSignupBottomSheet(BuildContext context, String phone) async {
-  print("Bottom sheet loaded");
   final TextEditingController _nameController = TextEditingController();
   final TextEditingController _pincodeController = TextEditingController();
   final _formKey = GlobalKey<FormState>();

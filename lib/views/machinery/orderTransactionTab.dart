@@ -26,8 +26,6 @@ class Ordertransactiontab extends StatelessWidget {
                 TextStyle(fontSize: 14, fontWeight: FontWeight.bold),
             labelColor: Colors.white,
             tabs: [
-              // Tab(text: "Orders", icon: Icon(Icons.list_alt)),
-              // Tab(text: "Transactions", icon: Icon(Icons.account_balance_wallet)),
               Tab(text: tr("My_Orders")),
               Tab(text: tr("My_Transactions")),
             ],

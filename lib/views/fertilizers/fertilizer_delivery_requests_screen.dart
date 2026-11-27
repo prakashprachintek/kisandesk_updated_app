@@ -38,7 +38,6 @@ class _DeliveryRequestsScreenState extends State<DeliveryRequestsScreen> {
   }
 
   Future<void> _loadOrders() async {
-    debugPrint('Delivery Partner ID: ${widget.deliveryPartnerId}');
     setState(() {
       _ordersFuture = FertilizerApiService()
           .fetchDeliveryPartnerOrders(widget.deliveryPartnerId);

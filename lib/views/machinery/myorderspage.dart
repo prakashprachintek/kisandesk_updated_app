@@ -70,7 +70,6 @@ class _MyOrdersPageState extends State<MyOrdersPage> {
         isMachineLoading = false;
       });
 
-      debugPrint("Error fetching machine images: $e");
     }
   }
 
@@ -79,7 +78,6 @@ class _MyOrdersPageState extends State<MyOrdersPage> {
       _isLoading = true;
     });
 
-    print("Fetching orders for userId: ${UserSession.userId}");
     final url = Uri.parse("${KD.api}/app/get_machinary_orders");
 
     try {
@@ -94,7 +92,6 @@ class _MyOrdersPageState extends State<MyOrdersPage> {
 
       if (response.statusCode == 200) {
         final json = jsonDecode(response.body);
-        print("Orders response: ${response.body}");
 
         if (json['status'] == 'success') {
           final List results = json['results'];
@@ -113,8 +110,6 @@ class _MyOrdersPageState extends State<MyOrdersPage> {
             if (ownerDetailsRaw is List && ownerDetailsRaw.isNotEmpty) {
               final firstOwner = ownerDetailsRaw.first;
               if (firstOwner is Map<String, dynamic>) {
-                //fullName = firstOwner['full_name'] ?? 'Unknown';
-                //phone = firstOwner['phone'] ?? 'Not Available';
                 final nameData = firstOwner['full_name'];
                 final phoneData = firstOwner['phone'];
 
@@ -161,7 +156,6 @@ class _MyOrdersPageState extends State<MyOrdersPage> {
               message: tr("Failed_to_fetch_orders"), isError: true);
         }
       } else {
-        print("Failed to fetch orders. Status code: ${response.statusCode}");
         setState(() {
           _isLoading = false;
         });
@@ -169,7 +163,6 @@ class _MyOrdersPageState extends State<MyOrdersPage> {
             message: tr("Failed_to_fetch_orders"), isError: true);
       }
     } catch (e) {
-      print("Error fetching orders: $e");
       setState(() {
         _isLoading = false;
       });

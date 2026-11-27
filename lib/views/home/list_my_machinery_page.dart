@@ -63,7 +63,6 @@ class _ListMyMachineryPageState extends State<ListMyMachineryPage> {
         }
       }
     } catch (e) {
-      debugPrint("Fetch machinery error: $e");
     }
     if (mounted) {
       setState(() => isLoading = false);
@@ -92,7 +91,6 @@ class _ListMyMachineryPageState extends State<ListMyMachineryPage> {
         imageError = false;
       });
     } catch (e) {
-      debugPrint("Compression failed: $e");
       // fallback to original if compression fails (or show error)
       if (mounted) {
         setState(() {
@@ -272,24 +270,11 @@ class _ListMyMachineryPageState extends State<ListMyMachineryPage> {
       final uploadUri = Uri.parse("${KD.api}/upload_document");
       final uploadRequest = http.MultipartRequest('POST', uploadUri);
 
-      print("═══════════════════════════════════════════════");
-      print("→ UPLOADING IMAGE TO: $uploadUri");
-      print("→ File path: ${image!.path}");
-      print("→ File name: ${image!.path.split(Platform.pathSeparator).last}");
-      print("═══════════════════════════════════════════════");
-
       uploadRequest.files
           .add(await http.MultipartFile.fromPath('file', image!.path));
 
       final uploadResponse = await uploadRequest.send();
       final uploadBody = await uploadResponse.stream.bytesToString();
-
-      print("═══════════════════════════════════════════════");
-      print("← IMAGE UPLOAD RESPONSE");
-      print("Status: ${uploadResponse.statusCode}");
-      print("Headers: ${uploadResponse.headers}");
-      print("Body: $uploadBody");
-      print("═══════════════════════════════════════════════");
 
       if (uploadResponse.statusCode >= 400) {
         throw Exception(
@@ -312,23 +297,11 @@ class _ListMyMachineryPageState extends State<ListMyMachineryPage> {
         "fileName": "",
       };
 
-      print("═══════════════════════════════════════════════");
-      print("→ SENDING TO: $addUri");
-      print("→ PAYLOAD (JSON):");
-      print(jsonEncode(payload)); // ← most important line!
-      print("═══════════════════════════════════════════════");
-
       final addResponse = await http.post(
         addUri,
         headers: {"Content-Type": "application/json"},
         body: jsonEncode(payload),
       );
-
-      print("═══════════════════════════════════════════════");
-      print("← ADD MACHINE RESPONSE");
-      print("Status: ${addResponse.statusCode}");
-      print("Body: ${addResponse.body}");
-      print("═══════════════════════════════════════════════");
 
       if (addResponse.statusCode == 200 || addResponse.statusCode == 201) {
         try {
@@ -356,7 +329,6 @@ class _ListMyMachineryPageState extends State<ListMyMachineryPage> {
           }
         } catch (parseError) {
           // JSON parsing failed → very unexpected response
-          debugPrint("Response parse error: $parseError");
           _showGenericError();
         }
       } else {
@@ -364,7 +336,6 @@ class _ListMyMachineryPageState extends State<ListMyMachineryPage> {
         _showGenericError();
       }
     } catch (e) {
-      debugPrint("Submit error: $e");
       if (!mounted) return;
       await showAppMessageDialog(
         context,

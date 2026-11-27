@@ -78,15 +78,12 @@ class _OTPVerificationScreenState extends State<OTPVerificationScreen>
       // Get app signature for SMS Retriever API
       _appSignature = await SmsAutoFill().getAppSignature;
 
-      print("😊App Signature: $_appSignature (Share this with SMS provider)");
-
       // Start listening for incoming SMS
       await SmsAutoFill().listenForCode();
 
       // Update UI when OTP is received
       listenForCode();
     } catch (e) {
-      print("Error initializing autofill: $e");
       setState(() {
         errorMessage = tr("Failed_to_initialize_autofill._Enter_OTP_manually.");
       });
@@ -125,7 +122,6 @@ class _OTPVerificationScreenState extends State<OTPVerificationScreen>
       );
 
       final data = jsonDecode(response.body);
-      print("Resend OTP API Response: $data");
 
       if (response.statusCode == 200 && data["status"] == "success") {
         ScaffoldMessenger.of(context).showSnackBar(
@@ -164,7 +160,6 @@ class _OTPVerificationScreenState extends State<OTPVerificationScreen>
 
     final url = Uri.parse("${KD.api}/admin/verify_otp");
     String? token = await FirebaseMessaging.instance.getToken();
-    print("⭐⭐FCM Token: $token");
 
     try {
       final response = await http.post(
@@ -175,7 +170,6 @@ class _OTPVerificationScreenState extends State<OTPVerificationScreen>
       );
 
       final data = jsonDecode(response.body);
-      print("🔓🔓API2 Response: $data");
 
       if (response.statusCode == 200) {
         if (data["status"] == "success") {
@@ -290,8 +284,6 @@ class _OTPVerificationScreenState extends State<OTPVerificationScreen>
                         animationType: AnimationType.scale,
                         cursorColor: Colors.green.shade800,
                         onChanged: (value) {
-                          print(
-                              "onChanged: value=$value, length=${value.length}");
                           setState(() {
                             isOtpValid = value.trim().length == 4 &&
                                 RegExp(r'^\d{4}$').hasMatch(value.trim());

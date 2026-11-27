@@ -122,7 +122,6 @@ class _MyAppState extends State<MyApp> {
       theme: _buildThemeData(),
       navigatorKey:
           MyApp.navigatorKey, // Optional, GetX manages this internally
-      // locale: context.locale,
       supportedLocales: context.supportedLocales,
       localizationsDelegates: context.localizationDelegates,
       locale: EasyLocalization.of(context)!.locale,

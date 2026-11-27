@@ -578,8 +578,6 @@ class _AddMarketPostPageState extends State<AddMarketPostPage> {
           break;
         }   
 
-
-
         if (attempt < 3) {
           await Future.delayed(Duration(milliseconds: 500));
         } else {
@@ -659,7 +657,6 @@ class _AddMarketPostPageState extends State<AddMarketPostPage> {
           message: tr("Please_check_your_internet_connection"),
           isError: true);
     } catch (e) {
-      print("Submission error: $e");
       showAppMessageDialog(context,
           message: "${tr('An_unexpected_error_occurred')}: $e",
           isError: true);
@@ -735,11 +732,9 @@ class _AddMarketPostPageState extends State<AddMarketPostPage> {
         try {
           await processedImageFile.delete();
         } catch (e) {
-          print('Error deleting temporary file: $e');
         }
       }
     } catch (e) {
-      print("Error processing image: $e");
       showAppMessageDialog(context,
           message: tr("Failed_to_process_and_convert_image"), isError: true);
     }
