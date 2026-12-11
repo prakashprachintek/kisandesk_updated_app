@@ -10,7 +10,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../main.dart';
 import 'api_config.dart';
-import '../../src/shared/presentation/widgets/app_message_dialog.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 class VersionControlService {
   // -----------------------------------------------------------------
@@ -22,70 +22,84 @@ class VersionControlService {
   // Public entry point – no BuildContext needed
   
   // -----------------------------------------------------------------
+  /// Runs silently in the background on launch. Users only ever see the
+  /// update dialogs: a missing/odd versionControl record or a network
+  /// problem is logged, never shown (it used to pop "Invalid API response
+  /// structure" on every launch when production had no such record).
   static Future<void> checkAppVersion() async {
     try {
       final packageInfo = await PackageInfo.fromPlatform();
       final currentVersion = packageInfo.version;
 
-      final response = await http.post(
-        Uri.parse(_versionControlUrl),
-        headers: {'Content-Type': 'application/json'},
-        body: jsonEncode({'type': 'versionControl'}),
-      );
+      final response = await http
+          .post(
+            Uri.parse(_versionControlUrl),
+            headers: {'Content-Type': 'application/json'},
+            body: jsonEncode({'type': 'versionControl'}),
+          )
+          .timeout(const Duration(seconds: 15));
 
       if (response.statusCode != 200) {
-        _showSnackBar(
-            "${tr('Failed_to_fetch_version_info')}: ${response.statusCode}");
+        debugPrint('Version check: HTTP ${response.statusCode}');
         return;
       }
 
       final data = jsonDecode(response.body);
-
-      if (data['status'] != 'success' ||
-          data['results'] is! List ||
-          data['results'].isEmpty) {
-        _showSnackBar(tr('Invalid_API_response_structure'));
+      final results = data is Map ? data['results'] : null;
+      if (data is! Map ||
+          data['status'] != 'success' ||
+          results is! List ||
+          results.isEmpty ||
+          results.first is! Map) {
+        debugPrint('Version check: no versionControl record');
         return;
       }
 
-      final firstResult = data['results'][0]; 
+      final firstResult = results.first as Map;
+      final versionData =
+          firstResult['version'] is Map ? firstResult['version'] as Map : const {};
 
-      // Version info (inside the "version" object)
-      final versionData = firstResult['version'] as Map<String, dynamic>;
-
-      final latestVersion        = versionData['latest_version']?.toString()        ?? '1.0.0';
-      final minSupportedVersion  = versionData['min_supported_version']?.toString() ?? '1.0.0';
-
-      final String? supportMobileNumber   = firstResult['supportMobileNumber']?.toString();
-      final String? supportWhatsAppNumber = firstResult['supportWhatsAppNumber']?.toString();
+      final latestVersion =
+          versionData['latest_version']?.toString() ?? currentVersion;
+      final minSupportedVersion =
+          versionData['min_supported_version']?.toString() ?? '0.0.0';
 
       final pref = await SharedPreferences.getInstance();
-      await pref.setString(LocalDBConstant.supportMobileNumber.key,   supportMobileNumber   ?? '');
-      await pref.setString(LocalDBConstant.supportWhatsAppNumber.key, supportWhatsAppNumber ?? '');
+      await pref.setString(LocalDBConstant.supportMobileNumber.key,
+          firstResult['supportMobileNumber']?.toString() ?? '');
+      await pref.setString(LocalDBConstant.supportWhatsAppNumber.key,
+          firstResult['supportWhatsAppNumber']?.toString() ?? '');
 
       if (_isVersionLower(currentVersion, minSupportedVersion)) {
         _showForceUpdateDialog(latestVersion);
       } else if (_isVersionLower(currentVersion, latestVersion)) {
         _showOptionalUpdateDialog(latestVersion);
-      } else {
       }
     } catch (e) {
-      _showSnackBar(tr('Network_error_while_checking_version'));
+      debugPrint('Version check failed: $e');
     }
   }
 
   // -----------------------------------------------------------------
-  // Helper: version comparison
+  // Helper: version comparison ("1.0.2", tolerates "1.0.2+13" / junk)
   // -----------------------------------------------------------------
-  static bool _isVersionLower(String current, String required) {
-    final cur = current.split('.').map(int.parse).toList();
-    final req = required.split('.').map(int.parse).toList();
+  static List<int> _parts(String v) => v
+      .split('+')
+      .first
+      .split('.')
+      .map((p) => int.tryParse(p.trim()) ?? 0)
+      .toList();
 
-    for (int i = 0; i < cur.length && i < req.length; i++) {
-      if (cur[i] < req[i]) return true;
-      if (cur[i] > req[i]) return false;
+  static bool _isVersionLower(String current, String required) {
+    final cur = _parts(current);
+    final req = _parts(required);
+    for (int i = 0; i < cur.length || i < req.length; i++) {
+      final c = i < cur.length ? cur[i] : 0;
+      final r = i < req.length ? req[i] : 0;
+      if (c < r) return true;
+      if (c > r) return false;
     }
-    return false; // equal or current has extra segments
+    return false;
   }
 
   // -----------------------------------------------------------------
@@ -153,17 +167,18 @@ class VersionControlService {
   }
 
   // -----------------------------------------------------------------
-  // Helper: SnackBar (also uses navigatorKey)
+  // Open the app's Play Store page
   // -----------------------------------------------------------------
-  static void _showSnackBar(String message) {
-    final ctx = MyApp.navigatorKey.currentState?.overlay?.context;
-    if (ctx == null) return;
-    showAppMessageDialog(ctx, message: message, isError: true);
-  }
-
-  // -----------------------------------------------------------------
-  // TODO: Open Play Store / App Store
-  // -----------------------------------------------------------------
-  static void _launchStore() {
+  static Future<void> _launchStore() async {
+    final market =
+        Uri.parse('market://details?id=com.prachintek.kisandesk');
+    final web = Uri.parse(
+        'https://play.google.com/store/apps/details?id=com.prachintek.kisandesk');
+    try {
+      if (await launchUrl(market, mode: LaunchMode.externalApplication)) {
+        return;
+      }
+    } catch (_) {}
+    await launchUrl(web, mode: LaunchMode.externalApplication);
   }
 }

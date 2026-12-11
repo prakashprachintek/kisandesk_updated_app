@@ -72,12 +72,11 @@ class _AddSalesEntryPageState extends State<AddSalesEntryPage> {
   String _paymentMode = 'Cash';
   final _discountController = TextEditingController();
   final _creditAmountController = TextEditingController();
-  final _billNumberController = TextEditingController();
 
   final List<_ProductLine> _productLines = [_ProductLine()];
 
-  // The store's product catalog is a bounded list (fetched with
-  // pageSize: 100, no search/currentPage) rather than something searched
+  // The store's product inventory is a bounded list (fetched from
+  // retailer_inventory/fetch_product_list, first page of 100) rather than something searched
   // per-keystroke on the backend — loaded once here and filtered locally,
   // which is both simpler and faster for a dropdown of this size.
   List<ProductLookupResult> _allProducts = [];
@@ -100,7 +99,6 @@ class _AddSalesEntryPageState extends State<AddSalesEntryPage> {
     _farmerFieldController.dispose();
     _discountController.dispose();
     _creditAmountController.dispose();
-    _billNumberController.dispose();
     for (final line in _productLines) {
       line.dispose();
     }
@@ -113,13 +111,14 @@ class _AddSalesEntryPageState extends State<AddSalesEntryPage> {
 
     try {
       final response = await http.post(
-        Uri.parse("${KD.api}/fertilizer/fetch_fertilizer_list_new"),
+        Uri.parse("${KD.api}/retailer_inventory/fetch_product_list"),
         headers: KD.headers,
         body: jsonEncode({
-          "pageSize": 100,
           "storeId": storeId,
           "userId": UserSession.partnerAdminUserId ?? "",
           "userType": UserSession.partnerUserType ?? "",
+          "currentPage": 1,
+          "pageSize": 100,
         }),
       );
       final data = jsonDecode(response.body);
@@ -139,7 +138,13 @@ class _AddSalesEntryPageState extends State<AddSalesEntryPage> {
 
   Future<List<FarmerLookupResult>> _searchFarmers(String query) async {
     const url = "${KD.api}/user/search_farmers";
-    final body = jsonEncode({"search": query});
+    final body = jsonEncode({
+      "storeId": UserSession.partnerStoreId ?? "",
+      "userId": UserSession.partnerAdminUserId ?? "",
+      "userType": UserSession.partnerUserType ?? "",
+      "search": query.trim(),
+      "global": true,
+    });
 
     final response = await http.post(
       Uri.parse(url),
@@ -281,8 +286,6 @@ class _AddSalesEntryPageState extends State<AddSalesEntryPage> {
   bool get _isFormValid {
     if (_selectedFarmer == null) return false;
 
-    if (_billNumberController.text.trim().isEmpty) return false;
-
     for (final line in _productLines) {
       final hasProduct = line.selectedProduct != null ||
           line.productController.text.trim().isNotEmpty;
@@ -339,11 +342,14 @@ class _AddSalesEntryPageState extends State<AddSalesEntryPage> {
       final payload = {
         "userId": farmer.id,
         "loggedInId": UserSession.partnerAdminUserId ?? "",
+        "storeId": UserSession.partnerStoreId ?? "",
         "products": _productLines
             .map((line) => {
                   "id": line.selectedProduct!.id,
+                  // Sent as a string, matching what the web client sends.
                   "quantity":
-                      int.tryParse(line.quantityController.text.trim()) ?? 0,
+                      (int.tryParse(line.quantityController.text.trim()) ?? 0)
+                          .toString(),
                 })
             .toList(),
         "amount": billedAmount.round(),
@@ -353,7 +359,6 @@ class _AddSalesEntryPageState extends State<AddSalesEntryPage> {
         "paymentMode": _paymentMode,
         "amountPaid": _totalPayableAmount.round(),
         "creditAmount": _creditAmount.round(),
-        "billNumber": _billNumberController.text.trim(),
       };
 
       const url = "${KD.api}/fertilizer/book_fertilizer";
@@ -568,17 +573,6 @@ class _AddSalesEntryPageState extends State<AddSalesEntryPage> {
                       ),
                     );
                   }).toList(),
-                ),
-                const SizedBox(height: 8),
-                TextFormField(
-                  controller: _billNumberController,
-                  decoration: _fieldDecoration(tr('Bill_Number')),
-                  keyboardType: TextInputType.number,
-                  inputFormatters: [FilteringTextInputFormatter.digitsOnly],
-                  onChanged: (_) => setState(() {}),
-                  validator: (v) => v == null || v.trim().isEmpty
-                      ? tr('Please_enter_a_bill_number')
-                      : null,
                 ),
                 const SizedBox(height: 8),
                 Row(

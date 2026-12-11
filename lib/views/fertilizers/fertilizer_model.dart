@@ -36,6 +36,14 @@ class Fertilizer {
   final ProductDetails? productDetails;
   final List<Review>? reviews;
 
+  /// Seller store. The same product can be listed by several stores at
+  /// different prices, so a cart line is product + store.
+  final String storeId;
+  final String storeName;
+
+  /// Identifies this listing in the cart.
+  String get cartKey => cartKeyOf(productId, storeId);
+
   // COMPUTED VALUES (SUPER USEFUL)
   String get unit => '$productQuantity ${formatFertilizerUnit(productUnit)}';
   double get mrp => double.tryParse(mrpPrice) ?? 0.0;
@@ -66,6 +74,8 @@ class Fertilizer {
     this.description,
     this.productDetails,
     this.reviews,
+    this.storeId = '',
+    this.storeName = '',
   });
 
   factory Fertilizer.fromJson(Map<String, dynamic> json) {
@@ -110,6 +120,8 @@ class Fertilizer {
       productQuantity: json['product_quantity']?.toString() ?? '1',
       productUnit: json['product_unit']?.toString() ?? 'Unit',
       productId: json['product_id']?.toString() ?? '',
+      storeId: json['store_id']?.toString() ?? '',
+      storeName: json['store_name']?.toString().trim() ?? '',
       soldQuantity: soldQty.toString(),
 
       //stock logic: available = total - sold
@@ -264,9 +276,10 @@ class RichFertilizerOrder {
   });
 
   factory RichFertilizerOrder.fromJson(Map<String, dynamic> json) {
-    final productsList = (json['products'] as List<dynamic>?) ?? [];
-    final orderProducts = productsList
-        .map((item) => OrderProductItem.fromJson(item as Map<String, dynamic>))
+    final rawProducts = json['products'];
+    final orderProducts = (rawProducts is List ? rawProducts : const [])
+        .whereType<Map>()
+        .map((item) => OrderProductItem.fromJson(item.cast<String, dynamic>()))
         .toList();
 
     return RichFertilizerOrder(
@@ -309,8 +322,31 @@ class OrderProductItem {
     return OrderProductItem(
         id: json['id']?.toString() ?? '', // Fixed: Added .toString()
         quantity: json['quantity']?.toString() ?? '1', // Fixed: Added .toString()
-        product: NestedProduct.fromJson(json['product'] as Map<String, dynamic>)
-    );
+        // `product` is null when the catalogue item was removed (or an
+        // offline sale line has no populated product) — and may arrive as a
+        // one-element list. Never let one bad line break the whole list.
+        product: NestedProduct.fromJson(_productMap(json)));
+  }
+
+  /// The populated product, or — when the API sends product fields on the
+  /// line itself instead of under `product` — the line.
+  static Map<String, dynamic> _productMap(Map<String, dynamic> json) {
+    final nested = _asMap(json['product']);
+    if (nested.isNotEmpty) return nested;
+    if (json['product_name'] != null) return json;
+    return const {};
+  }
+
+  /// Same line with its product details taken from the catalogue.
+  OrderProductItem withProduct(NestedProduct p) =>
+      OrderProductItem(id: id, quantity: quantity, product: p);
+
+  static Map<String, dynamic> _asMap(Object? value) {
+    if (value is Map) return value.cast<String, dynamic>();
+    if (value is List && value.isNotEmpty && value.first is Map) {
+      return (value.first as Map).cast<String, dynamic>();
+    }
+    return const {};
   }
 }
 
@@ -338,10 +374,12 @@ class NestedProduct {
   });
 
   factory NestedProduct.fromJson(Map<String, dynamic> json) {
-    final imagesList = (json['images'] as List<dynamic>?) ?? [];
-    final parsedImages = imagesList
-        .map((img) => FertilizerImage.fromJson(img as Map<String, dynamic>))
+    final rawImages = json['images'];
+    final parsedImages = (rawImages is List ? rawImages : const [])
+        .whereType<Map>()
+        .map((img) => FertilizerImage.fromJson(img.cast<String, dynamic>()))
         .toList();
+    final rawDetails = json['product_details'];
 
     return NestedProduct(
       productName: json['product_name']?.toString() ?? 'Unknown Product', // Fixed
@@ -352,8 +390,30 @@ class NestedProduct {
       productCategory: json['product_category']?.toString() ?? 'Unknown', // Fixed
       productDescriptions: json['product_descriptions']?.toString(),
       productDetails: ProductDetail.fromJson(
-          json['product_details'] as Map<String, dynamic>? ?? {}),
+          rawDetails is Map ? rawDetails.cast<String, dynamic>() : const {}),
       images: parsedImages,
+    );
+  }
+
+  /// The order line came back without product details.
+  bool get isMissing => productName == 'Unknown Product';
+
+  /// Product details from the catalogue, for order lines the orders API
+  /// returns with only a product id.
+  factory NestedProduct.fromFertilizer(Fertilizer f) {
+    return NestedProduct(
+      productName: f.productName,
+      mrpPrice: f.mrpPrice,
+      sellPrice: f.sellPrice,
+      productUnit: f.productUnit,
+      productQuantity: f.productQuantity,
+      productCategory: f.category,
+      productDescriptions: f.description,
+      productDetails: ProductDetail(
+        content: f.productDetails?.content ?? '',
+        usage: f.productDetails?.usage ?? '',
+      ),
+      images: f.images,
     );
   }
 
@@ -428,40 +488,67 @@ class RichFertilizerOrderResponse {
   });
 
   factory RichFertilizerOrderResponse.fromJson(Map<String, dynamic> json) {
-    final resultsList = (json['results'] as List<dynamic>?) ?? [];
+    final rawResults = json['results'];
 
     return RichFertilizerOrderResponse(
       status: json['status']?.toString() ?? '', // Fixed
       message: json['message']?.toString() ?? '', // Fixed
-      results: resultsList
+      results: (rawResults is List ? rawResults : const [])
+          .whereType<Map>()
           .map((item) =>
-          RichFertilizerOrder.fromJson(item as Map<String, dynamic>))
+              RichFertilizerOrder.fromJson(item.cast<String, dynamic>()))
           .toList(),
     );
   }
 }
 
-// Cart Models (kept as they were — still good!)
+/// Cart line key: product + store ("" store for older saved carts).
+String cartKeyOf(String productId, String storeId) =>
+    storeId.isEmpty ? productId : '$productId@$storeId';
+
+// Cart Models
 class CartItem {
   final String productId;
   final int quantity;
   final double totalValue;
 
+  /// Seller store and unit price at the time it was added — both are sent
+  /// with the order (book_fertilizer `products[].store_id` / `price`).
+  final String storeId;
+  final double unitPrice;
+
   CartItem({
     required this.productId,
     required this.quantity,
     required this.totalValue,
-  });
+    this.storeId = '',
+    double? unitPrice,
+  }) : unitPrice = unitPrice ??
+            (quantity > 0 ? totalValue / quantity : totalValue);
+
+  String get key => cartKeyOf(productId, storeId);
+
+  CartItem withQuantity(int q) => CartItem(
+        productId: productId,
+        quantity: q,
+        totalValue: unitPrice * q,
+        storeId: storeId,
+        unitPrice: unitPrice,
+      );
 
   Map<String, dynamic> toJson() => {
     'productId': productId,
     'quantity': quantity,
     'totalValue': totalValue,
+    'storeId': storeId,
+    'unitPrice': unitPrice,
   };
 
   factory CartItem.fromJson(Map<String, dynamic> json) {
     return CartItem(
       productId: json['productId'].toString(),
+      storeId: json['storeId']?.toString() ?? '',
+      unitPrice: double.tryParse('${json['unitPrice']}'),
       quantity: json['quantity'] is int ? json['quantity'] : int.tryParse(json['quantity'].toString()) ?? 0,
       totalValue: json['totalValue'] is double ? json['totalValue'] : double.tryParse(json['totalValue'].toString()) ?? 0.0,
     );
@@ -488,6 +575,61 @@ class Cart {
           .map((item) => CartItem.fromJson(item as Map<String, dynamic>))
           .toList(),
       totalCartValue: json['totalCartValue'] is double ? json['totalCartValue'] : double.tryParse(json['totalCartValue'].toString()) ?? 0.0,
+    );
+  }
+}
+
+/// Parsed `fertilizer/book_fertilizer` response:
+/// `{ "status": "success" | "failure", "message": "...", "results": {...} }`.
+/// `results` may be an object or a list of one; the order code is read
+/// from order_code / order_id / orderId / _id, whichever is present.
+class BookFertilizerResult {
+  final bool success;
+  final String message;
+  final String orderCode;
+  final double? totalAmount;
+  final Map<String, dynamic> raw;
+
+  const BookFertilizerResult({
+    required this.success,
+    required this.message,
+    this.orderCode = '',
+    this.totalAmount,
+    this.raw = const {},
+  });
+
+  factory BookFertilizerResult.fromResponse(int statusCode, String body) {
+    Map<String, dynamic> json = const {};
+    try {
+      final decoded = jsonDecode(body);
+      if (decoded is Map) json = decoded.cast<String, dynamic>();
+    } catch (_) {}
+
+    var results = json['results'] ?? json['data'] ?? json['order'];
+    if (results is List && results.isNotEmpty) results = results.first;
+    final r = results is Map ? results.cast<String, dynamic>() : const {};
+
+    String pick(List<String> keys) {
+      for (final k in keys) {
+        final v = r[k] ?? json[k];
+        if (v != null && '$v'.trim().isNotEmpty && '$v' != 'null') {
+          return '$v'.trim();
+        }
+      }
+      return '';
+    }
+
+    final ok = statusCode >= 200 &&
+        statusCode < 300 &&
+        '${json['status']}'.toLowerCase() == 'success';
+    return BookFertilizerResult(
+      success: ok,
+      message: json['message']?.toString() ??
+          (ok ? '' : 'Order failed ($statusCode)'),
+      orderCode: pick(['order_code', 'order_id', 'orderId', 'orderCode', '_id']),
+      totalAmount: double.tryParse(
+          pick(['amount', 'total_amount', 'totalAmount', 'final_amount'])),
+      raw: json,
     );
   }
 }

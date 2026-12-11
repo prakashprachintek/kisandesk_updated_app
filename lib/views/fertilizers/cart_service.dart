@@ -10,17 +10,13 @@ class CartService {
     final prefs = await SharedPreferences.getInstance();
     final cart = await getCart();
     final existingItemIndex =
-        cart.items.indexWhere((i) => i.productId == item.productId);
+        cart.items.indexWhere((i) => i.key == item.key);
 
     if (existingItemIndex != -1) {
-      // Update existing item
+      // Same product from the same store: add to its quantity.
       final existingItem = cart.items[existingItemIndex];
-      final updatedItem = CartItem(
-        productId: existingItem.productId,
-        quantity: existingItem.quantity + item.quantity,
-        totalValue: existingItem.totalValue + item.totalValue,
-      );
-      cart.items[existingItemIndex] = updatedItem;
+      cart.items[existingItemIndex] =
+          existingItem.withQuantity(existingItem.quantity + item.quantity);
     } else {
       // Add new item
       cart.items.add(item);
@@ -35,20 +31,14 @@ class CartService {
     await prefs.setString(_cartKey, jsonEncode(updatedCart.toJson()));
   }
 
-  Future<void> updateQuantity(String productId, int newQuantity) async {
+  /// [key] is the line's [CartItem.key] (product + store).
+  Future<void> updateQuantity(String key, int newQuantity) async {
     final prefs = await SharedPreferences.getInstance();
     final cart = await getCart();
-    final itemIndex = cart.items.indexWhere((i) => i.productId == productId);
+    final itemIndex = cart.items.indexWhere((i) => i.key == key);
 
     if (itemIndex != -1 && newQuantity > 0) {
-      final item = cart.items[itemIndex];
-      final unitPrice = item.totalValue / item.quantity;
-      final updatedItem = CartItem(
-        productId: item.productId,
-        quantity: newQuantity,
-        totalValue: unitPrice * newQuantity,
-      );
-      cart.items[itemIndex] = updatedItem;
+      cart.items[itemIndex] = cart.items[itemIndex].withQuantity(newQuantity);
 
       // Update total cart value
       final newTotal = cart.items.fold<double>(
@@ -59,10 +49,11 @@ class CartService {
     }
   }
 
-  Future<void> removeFromCart(String productId) async {
+  /// [key] is the line's [CartItem.key] (product + store).
+  Future<void> removeFromCart(String key) async {
     final prefs = await SharedPreferences.getInstance();
     final cart = await getCart();
-    cart.items.removeWhere((item) => item.productId == productId);
+    cart.items.removeWhere((item) => item.key == key);
 
     // Update total cart value
     final newTotal = cart.items.fold<double>(

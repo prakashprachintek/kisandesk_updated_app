@@ -7,7 +7,6 @@ import 'package:firebase_core/firebase_core.dart';
 import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:easy_localization/easy_localization.dart';
 import 'package:get/get_navigation/src/root/get_material_app.dart';
-import 'package:get/get_navigation/src/routes/get_route.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:mainproject1/firebase_options.dart';
 import 'package:mainproject1/src/core/di/dependency_injection.dart';
@@ -67,6 +66,9 @@ void main() async {
       ],
       path: 'assets/lang',
       fallbackLocale: Locale('en'),
+      // First launch starts in English instead of the phone's language;
+      // a language the user picks is saved and used from then on.
+      startLocale: Locale('en'),
       child: MyApp(),
     ),
   );
@@ -127,8 +129,12 @@ class _MyAppState extends State<MyApp> {
       locale: EasyLocalization.of(context)!.locale,
       // Wraps every screen with a "no internet connection" banner, so
       // individual screens don't each need their own connectivity check.
-      builder: (context, child) =>
-          ConnectivityBanner(child: child ?? const SizedBox.shrink()),
+      // Cap very large system font sizes: past ~1.3x, fixed-height cards
+      // and app bars across the app overflow ("BOTTOM OVERFLOWED BY ...").
+      builder: (context, child) => MediaQuery.withClampedTextScaling(
+        maxScaleFactor: 1.3,
+        child: ConnectivityBanner(child: child ?? const SizedBox.shrink()),
+      ),
       // 👇 GetX handles routes and navigation
       // HomePage (with its usual app bar, bottom nav, drawer, and banner)
       // is always the landing page. Role/category only changes what's
@@ -146,14 +152,44 @@ class _MyAppState extends State<MyApp> {
     );
   }
 
+  /// Kannada, Hindi and Marathi aren't in DMSans, so they're drawn with a
+  /// system fallback font whose natural line height is far taller than
+  /// DMSans'. Every line in those languages then took more vertical space
+  /// than layouts were built for, overflowing fixed-height cards, chips and
+  /// headers. Pinning the line height (with even leading) makes a line the
+  /// same height in every language.
+  static TextTheme _withScriptSafeLineHeight(TextTheme t) {
+    TextStyle? fix(TextStyle? s) => s?.copyWith(
+          height: 1.35,
+          leadingDistribution: TextLeadingDistribution.even,
+        );
+    return t.copyWith(
+      displayLarge: fix(t.displayLarge),
+      displayMedium: fix(t.displayMedium),
+      displaySmall: fix(t.displaySmall),
+      headlineLarge: fix(t.headlineLarge),
+      headlineMedium: fix(t.headlineMedium),
+      headlineSmall: fix(t.headlineSmall),
+      titleLarge: fix(t.titleLarge),
+      titleMedium: fix(t.titleMedium),
+      titleSmall: fix(t.titleSmall),
+      bodyLarge: fix(t.bodyLarge),
+      bodyMedium: fix(t.bodyMedium),
+      bodySmall: fix(t.bodySmall),
+      labelLarge: fix(t.labelLarge),
+      labelMedium: fix(t.labelMedium),
+      labelSmall: fix(t.labelSmall),
+    );
+  }
+
   ThemeData _buildThemeData() {
     return ThemeData(
       primaryColor: Color(0xFF1B5E20),
       colorScheme: ColorScheme.fromSwatch(primarySwatch: Colors.teal)
           .copyWith(secondary: Color(0xFFFFA000)),
       scaffoldBackgroundColor: Colors.white,
-      textTheme: GoogleFonts.dmSansTextTheme(
-        Theme.of(context).textTheme,
+      textTheme: _withScriptSafeLineHeight(
+        GoogleFonts.dmSansTextTheme(Theme.of(context).textTheme),
       ),
       appBarTheme: AppBarTheme(
         backgroundColor: Color.fromARGB(255, 29, 108, 92), //appbar color

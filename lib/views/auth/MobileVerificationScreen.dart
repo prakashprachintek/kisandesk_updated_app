@@ -11,7 +11,6 @@ import '../widgets/GradientAuthButton.dart';
 import 'OTPVerificationScreen.dart';
 import 'package:http/http.dart' as http;
 import 'dart:convert';
-import 'signupDialog.dart';
 import 'package:mainproject1/src/shared/presentation/widgets/app_message_dialog.dart';
 
 class MobileVerificationScreen extends StatefulWidget {
@@ -142,17 +141,23 @@ class _MobileVerificationScreenState extends State<MobileVerificationScreen> {
       body: SafeArea(
         child: SingleChildScrollView(
           child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 30),
+            padding: const EdgeInsets.fromLTRB(24, 4, 24, 16),
             child: Column(
               children: [
-                SizedBox(height: 16),
-                Lottie.asset(
-                  "assets/animations/phone.json",
-                  width: 180,
-                  height: 180,
-                  fit: BoxFit.contain,
+                // The phone fills most of the animation's height, so it is
+                // shown whole (contain) and clipped to its box so it can't
+                // paint over the heading.
+                ClipRect(
+                  child: SizedBox(
+                    width: 140,
+                    height: 140,
+                    child: Lottie.asset(
+                      "assets/animations/phone.json",
+                      fit: BoxFit.contain,
+                    ),
+                  ),
                 ),
-                SizedBox(height: 20),
+                SizedBox(height: 14),
                 Text(
                   tr("phone_number_hint"),
                   textAlign: TextAlign.center,
@@ -162,13 +167,13 @@ class _MobileVerificationScreenState extends State<MobileVerificationScreen> {
                     color: Color(0xFF1B5E20),
                   ),
                 ),
-                SizedBox(height: 12),
+                SizedBox(height: 6),
                 Text(
                   tr("We'll_send_an_OTP_to_verify_your_number_(+91)"),
                   textAlign: TextAlign.center,
                   style: TextStyle(fontSize: 14, color: Colors.grey[700]),
                 ),
-                SizedBox(height: 20),
+                SizedBox(height: 14),
                 TextField(
                   controller: phoneController,
                   keyboardType: TextInputType.phone,
@@ -189,7 +194,7 @@ class _MobileVerificationScreenState extends State<MobileVerificationScreen> {
                         : null,
                   ),
                 ),
-                SizedBox(height: 24),
+                SizedBox(height: 12),
                 GradientAuthButton(
                   text: isLoading ? tr("Checking...") : tr("Send_OTP"),
                   onTap: isLoading || !isPhoneValid

@@ -3,7 +3,6 @@ import 'package:flutter/material.dart';
 import 'package:lottie/lottie.dart';
 import 'package:mainproject1/src/features/auth/view/login_screen.dart';
 import '../widgets/AuthOptionCard.dart';
-import 'MobileVerificationScreen.dart';
 
 class AuthSelectionScreen extends StatelessWidget {
   const AuthSelectionScreen({Key? key}) : super(key: key);

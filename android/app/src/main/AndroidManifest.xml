@@ -84,7 +84,7 @@
 
             <meta-data
             android:name="com.google.firebase.messaging.default_notification_channel_id"
-                android:value="request_channel" />
+                android:value="booking_ringtone_channel" />
 
 
         <!-- Flutter related config -->

@@ -1,0 +1,2657 @@
+{
+  "info": {
+    "_postman_id": "7fd83e5f-459e-4c79-bc2d-0fdd41990712",
+    "name": "KisanDesk Mobile App APIs",
+    "description": "All HTTP APIs called by the KisanDesk Flutter app, generated from the source in `lib/`.\n\nBase URL comes from `KD.api` in `lib/views/services/api_config.dart`. Every app API is a POST with a JSON body and only `Content-Type: application/json` (no auth header).\n\nSet the collection variables (userId, phoneNumber, storeId, ...) before running. Values in bodies are samples.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "item": [
+    {
+      "name": "01 Auth & Onboarding",
+      "description": "",
+      "item": [
+        {
+          "name": "Generate OTP",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/admin/generate_otp",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "admin",
+                "generate_otp"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"phoneNumber\": \"{{phoneNumber}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "description": "Sends OTP to the phone number. Used on login, resend and after signup.\n\nUsed in: `lib/views/auth/MobileVerificationScreen.dart, OTPVerificationScreen.dart, signup_bottom_sheet.dart, auth_repository.dart`"
+          },
+          "response": []
+        },
+        {
+          "name": "Verify OTP",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/admin/verify_otp",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "admin",
+                "verify_otp"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"phoneNumber\": \"{{phoneNumber}}\",\n  \"otp\": \"{{otp}}\",\n  \"token\": \"{{fcmToken}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "description": "Verifies OTP. `token` is the device FCM token (may be empty). A test script stores the returned user _id into `userId` if found.\n\nUsed in: `lib/views/auth/OTPVerificationScreen.dart`"
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "// Save userId from the verify response if present",
+                  "try {",
+                  "  const j = pm.response.json();",
+                  "  const u = j.results || j.user || j.data || {};",
+                  "  const id = (Array.isArray(u) ? (u[0]||{}) : u)._id;",
+                  "  if (id) pm.collectionVariables.set('userId', id);",
+                  "} catch (e) {}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Insert User (Signup - farmer)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/user/insert_user",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "user",
+                "insert_user"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"phoneNumber\": \"{{phoneNumber}}\",\n  \"fullName\": \"Test Farmer\",\n  \"district\": \"Kalaburagi\",\n  \"taluka\": \"Jevargi\",\n  \"village\": \"Sample Village\",\n  \"pincode\": \"585213\",\n  \"state\": \"Karnataka\",\n  \"userType\": \"{{roleFarmer}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "description": "Registers a new user from the signup bottom sheet.\n\nUsed in: `lib/src/features/auth/view/signup_bottom_sheet.dart, lib/views/auth/signupDialog.dart`"
+          },
+          "response": []
+        },
+        {
+          "name": "Get Admin User By Phone (role switch)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/user/get_admin_user_by_phone",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "user",
+                "get_admin_user_by_phone"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"phoneNumber\": \"{{phoneNumber}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "description": "Looks up partner/admin user for the role switch.\n\nUsed in: `lib/src/shared/presentation/widgets/role_switch.dart`"
+          },
+          "response": []
+        },
+        {
+          "name": "Pincode Lookup (India Post, external)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "https://api.postalpincode.in/pincode/{{pincode}}",
+              "protocol": "https",
+              "host": [
+                "api",
+                "postalpincode",
+                "in"
+              ],
+              "path": [
+                "pincode",
+                "{{pincode}}"
+              ]
+            },
+            "description": "Public India Post API used to auto-fill district/taluk/village from pincode.\n\nUsed in: `lib/src/features/auth/view/signup_bottom_sheet.dart`"
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "02 User & Profile",
+      "description": "",
+      "item": [
+        {
+          "name": "Get User By Id",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/user/get_user_by_id",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "user",
+                "get_user_by_id"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"userId\": \"{{userId}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "description": "Used in: `lib/views/home/HomePage.dart`"
+          },
+          "response": []
+        },
+        {
+          "name": "Get Profile Pic",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/user/get_profile_pic",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "user",
+                "get_profile_pic"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"userId\": \"{{userId}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "description": "Used in: `lib/views/home/HomePage.dart, lib/views/profile/personalDetailsPage.dart`"
+          },
+          "response": []
+        },
+        {
+          "name": "Update User (profile)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/user/update_user",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "user",
+                "update_user"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"_id\": \"{{userId}}\",\n  \"fullName\": \"Test Farmer\",\n  \"state\": \"Karnataka\",\n  \"district\": \"Kalaburagi\",\n  \"taluka\": \"Jevargi\",\n  \"village\": \"Sample Village\",\n  \"address\": \"Main road\",\n  \"pincode\": \"585213\",\n  \"dob\": \"01-01-1990\",\n  \"gender\": \"Male\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "description": "Fields are optional - the app sends only those the user filled in. `dob` is dd-MM-yyyy.\n\nUsed in: `lib/views/profile/profile_update_page.dart, profileUpdateDialog.dart`"
+          },
+          "response": []
+        },
+        {
+          "name": "Update User (FCM token)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/user/update_user",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "user",
+                "update_user"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"_id\": \"{{userId}}\",\n  \"token\": \"{{fcmToken}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "description": "Saves the push-notification token.\n\nUsed in: `lib/views/notification module/push_notification_service.dart`"
+          },
+          "response": []
+        },
+        {
+          "name": "Upload Document (multipart)",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/upload_document",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "upload_document"
+              ]
+            },
+            "body": {
+              "mode": "formdata",
+              "formdata": [
+                {
+                  "key": "file",
+                  "type": "file",
+                  "src": []
+                }
+              ]
+            },
+            "description": "Multipart upload, field name `file`. Used for profile pictures, machine photos and market post images. The uploaded file name is then sent in later calls as `fileName`.\n\nUsed in: `lib/views/profile/uploadImageDialog.dart, lib/views/home/list_my_machinery_page.dart, lib/views/other/add_page.dart`"
+          },
+          "response": []
+        },
+        {
+          "name": "Update Profile Pic",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/user/update_profile_pic",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "user",
+                "update_profile_pic"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"userId\": \"{{userId}}\",\n  \"fileName\": \"{{fileName}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "description": "Call after Upload Document with the same file name.\n\nUsed in: `lib/views/profile/uploadImageDialog.dart`"
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "03 App Master Data & Notifications",
+      "description": "",
+      "item": [
+        {
+          "name": "Get Master Data - machine",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/app/get_master_data",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "app",
+                "get_master_data"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"type\": \"machine\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "description": "Machine types and work types.\n\nUsed in: `listmymachines.dart, list_my_machinery_page.dart, machinery_rent_page.dart, machine_selection_page.dart, myorderspage.dart, order_detail_page.dart`"
+          },
+          "response": []
+        },
+        {
+          "name": "Get Master Data - versionControl",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/app/get_master_data",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "app",
+                "get_master_data"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"type\": \"versionControl\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "description": "Force/optional update check.\n\nUsed in: `lib/views/services/version_control_service.dart`"
+          },
+          "response": []
+        },
+        {
+          "name": "Get Master Data - fertilizer-offers",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/app/get_master_data",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "app",
+                "get_master_data"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"type\": \"fertilizer-offers\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "description": "Used in: `lib/views/fertilizers/fertilizer_api_service.dart`"
+          },
+          "response": []
+        },
+        {
+          "name": "Get Master Data - appSettings (prod host)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "https://app.kisandesk.com/api/app/get_master_data",
+              "protocol": "https",
+              "host": [
+                "app",
+                "kisandesk",
+                "com"
+              ],
+              "path": [
+                "api",
+                "app",
+                "get_master_data"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"type\": \"appSettings\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "description": "NOTE: this call is hardcoded to the production host app.kisandesk.com, not KD.api.\n\nUsed in: `lib/views/home/app_settings.dart`"
+          },
+          "response": []
+        },
+        {
+          "name": "Get Notification Data",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/app/get_notification_data",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "app",
+                "get_notification_data"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"userId\": \"{{userId}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "description": "Used in: `lib/views/home/HomePage.dart, lib/views/notification module/allNotification.dart`"
+          },
+          "response": []
+        },
+        {
+          "name": "Update Notification Data (mark read)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/app/update_notification_data",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "app",
+                "update_notification_data"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"userId\": \"{{userId}}\",\n  \"requestId\": \"{{requestId}}\",\n  \"read\": true\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "description": "Used in: `lib/views/notification module/allNotification.dart, notification_page.dart`"
+          },
+          "response": []
+        },
+        {
+          "name": "Get Single Order Details",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/app/get_single_order_details",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "app",
+                "get_single_order_details"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"orderId\": \"{{requestId}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "description": "orderId is the notification's reqId.\n\nUsed in: `lib/views/notification module/notification_page.dart`"
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "04 Machinery - Farmer (booking)",
+      "description": "",
+      "item": [
+        {
+          "name": "Book Machinery - normal machine",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/app/book_machinary",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "app",
+                "book_machinary"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"userId\": \"{{userId}}\",\n  \"machineryType\": \"Tractor\",\n  \"workDate\": \"2026-12-15\",\n  \"description\": \"Need for ploughing\",\n  \"workInQuantity\": \"3 hour\",\n  \"workType\": \"Ploughing\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "description": "`workInQuantity` is \"<n> hour\" for normal machines.\n\nUsed in: `lib/views/machinery/bookpage.dart`"
+          },
+          "response": []
+        },
+        {
+          "name": "Book Machinery - harvester",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/app/book_machinary",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "app",
+                "book_machinary"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"userId\": \"{{userId}}\",\n  \"machineryType\": \"Harvester\",\n  \"workDate\": \"2026-12-15\",\n  \"description\": \"Need for ploughing\",\n  \"workInQuantity\": \"5\",\n  \"workType\": \"Paddy\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "description": "For harvest machines `workInQuantity` is acres/packets (number only).\n\nUsed in: `lib/views/machinery/bookpage.dart`"
+          },
+          "response": []
+        },
+        {
+          "name": "Book Machinery - vehicle",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/app/book_machinary",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "app",
+                "book_machinary"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"userId\": \"{{userId}}\",\n  \"machineryType\": \"Car\",\n  \"workDate\": \"2026-12-15\",\n  \"description\": \"Need for ploughing\",\n  \"workInQuantity\": \"2 day\",\n  \"sourcepoint\": \"Jevargi\",\n  \"destinationpoint\": \"Kalaburagi\",\n  \"workType\": \"\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "description": "Vehicles send day count plus source/destination.\n\nUsed in: `lib/views/machinery/bookpage.dart`"
+          },
+          "response": []
+        },
+        {
+          "name": "Request Machine Rental",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/app/request_machine_rental",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "app",
+                "request_machine_rental"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"userId\": \"{{userId}}\",\n  \"machineName\": \"Tractor\",\n  \"workType\": \"Ploughing\",\n  \"workDate\": \"2026-12-15\",\n  \"workInQuantity\": \"3 hour\",\n  \"description\": \"Need for ploughing\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "description": "Used in: `lib/views/machinery/bookpage.dart`"
+          },
+          "response": []
+        },
+        {
+          "name": "Get Machinery Orders - transactions",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/app/get_machinary_orders",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "app",
+                "get_machinary_orders"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"userId\": \"{{userId}}\",\n  \"type\": \"transactions\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "description": "Used in: `lib/views/machinery/machinery_rent_page.dart, myorderspage.dart`"
+          },
+          "response": []
+        },
+        {
+          "name": "Get Machinery Orders - orders",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/app/get_machinary_orders",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "app",
+                "get_machinary_orders"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"userId\": \"{{userId}}\",\n  \"type\": \"orders\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "description": "Used in: `lib/views/machinery/mytransactionspage.dart, machine_owner_dashboard_page.dart`"
+          },
+          "response": []
+        },
+        {
+          "name": "Get My Machine Rental Requests",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/app/get_my_machine_rental_requests",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "app",
+                "get_my_machine_rental_requests"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"userId\": \"{{userId}}\",\n  \"status\": \"\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "description": "Used in: `lib/views/machinery/myorderspage.dart`"
+          },
+          "response": []
+        },
+        {
+          "name": "Retry Machinery Book",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/app/retry_machinary_book",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "app",
+                "retry_machinary_book"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"orderId\": \"{{orderId}}\",\n  \"machineryType\": \"Tractor\",\n  \"workType\": \"Ploughing\",\n  \"userId\": \"{{userId}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "description": "Used in: `lib/views/machinery/order_detail_page.dart`"
+          },
+          "response": []
+        },
+        {
+          "name": "Update Machine Request (cancel)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/app/update_machine_request",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "app",
+                "update_machine_request"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"requestId\": \"{{requestId}}\",\n  \"userId\": \"{{userId}}\",\n  \"status\": \"Cancel\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "description": "Used in: `lib/views/machinery/order_detail_page.dart`"
+          },
+          "response": []
+        },
+        {
+          "name": "Machinery Request Action (complete)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/app/machinery_request_action_play",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "app",
+                "machinery_request_action_play"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"requestId\": \"{{requestId}}\",\n  \"acceptedBy\": \"{{userId}}\",\n  \"status\": \"Completed\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "description": "Used in: `lib/views/machinery/transaction_detail_page.dart`"
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "05 Machinery - Owner",
+      "description": "",
+      "item": [
+        {
+          "name": "Add My Machine",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/app/add_my_machine",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "app",
+                "add_my_machine"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"userId\": \"{{userId}}\",\n  \"machine\": [\n    \"Tractor\"\n  ],\n  \"workTypes\": [\n    \"Ploughing\",\n    \"Rotavator\"\n  ],\n  \"vehicleNumber\": \"KA32AB1234\",\n  \"fileName\": \"\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "description": "Called after uploading the machine photo.\n\nUsed in: `lib/views/home/list_my_machinery_page.dart`"
+          },
+          "response": []
+        },
+        {
+          "name": "Get My Machines",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/user/get_my_machines",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "user",
+                "get_my_machines"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"farmerId\": \"{{userId}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "description": "Used in: `lib/views/home/listmymachines.dart`"
+          },
+          "response": []
+        },
+        {
+          "name": "Update My Machine",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/user/update_my_machine",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "user",
+                "update_my_machine"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"_id\": \"{{machineId}}\",\n  \"workTypes\": [\n    \"Ploughing\"\n  ]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "description": "Used in: `lib/views/home/listmymachines.dart`"
+          },
+          "response": []
+        },
+        {
+          "name": "Remove My Machine",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/user/remove_my_machine",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "user",
+                "remove_my_machine"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"_id\": \"{{machineId}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "description": "Used in: `lib/views/home/listmymachines.dart`"
+          },
+          "response": []
+        },
+        {
+          "name": "Fetch Machine Inventory",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/machine_inventory/fetch_machine_inventory",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "machine_inventory",
+                "fetch_machine_inventory"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"userId\": \"{{userId}}\",\n  \"search\": \"\",\n  \"currentPage\": 1,\n  \"pageSize\": 20,\n  \"availabilityStatus\": \"\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "description": "Used in: `lib/views/home/listmymachines.dart`"
+          },
+          "response": []
+        },
+        {
+          "name": "Create Machine Inventory Item",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/machine_inventory/create_machine_inventory_item",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "machine_inventory",
+                "create_machine_inventory_item"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"userId\": \"{{userId}}\",\n  \"machineName\": \"Tractor\",\n  \"machineType\": [\n    \"Ploughing\"\n  ],\n  \"pincodes\": [\n    \"585213\"\n  ],\n  \"rateAmount\": 800,\n  \"rateType\": \"hour\",\n  \"availabilityStatus\": \"Available\",\n  \"operatorId\": \"{{userId}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "description": "Used in: `lib/views/home/list_my_machinery_page.dart`"
+          },
+          "response": []
+        },
+        {
+          "name": "Get Machine Owner Operators",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/machine_owner/get_machine_owner_operators",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "machine_owner",
+                "get_machine_owner_operators"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"userId\": \"{{userId}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "description": "Used in: `lib/views/home/list_my_machinery_page.dart, lib/views/machinery/machine_owner_operators_page.dart`"
+          },
+          "response": []
+        },
+        {
+          "name": "Create Machine Owner Operator",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/machine_owner/create_machine_owner_operator",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "machine_owner",
+                "create_machine_owner_operator"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"userId\": \"{{userId}}\",\n  \"ownerName\": \"Operator Name\",\n  \"phoneNumber\": \"9999999999\",\n  \"modules\": []\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "description": "The API names the operator's name field `ownerName`.\n\nUsed in: `lib/views/machinery/machine_owner_operators_page.dart`"
+          },
+          "response": []
+        },
+        {
+          "name": "Get Dashboard Stats",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/machine_owner/get_dashboard_stats",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "machine_owner",
+                "get_dashboard_stats"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"userId\": \"{{userId}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "description": "Used in: `lib/views/machinery/machine_owner_stats_page.dart`"
+          },
+          "response": []
+        },
+        {
+          "name": "Fetch Machine Request Orders",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/machine_request_order/fetch_machine_request_orders",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "machine_request_order",
+                "fetch_machine_request_orders"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"userId\": \"{{userId}}\",\n  \"currentPage\": 1,\n  \"pageSize\": 20,\n  \"status\": \"\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "description": "Used in: `lib/views/machinery/machine_request_orders_page.dart`"
+          },
+          "response": []
+        },
+        {
+          "name": "Respond To Request",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/machine_request_order/respond_to_request",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "machine_request_order",
+                "respond_to_request"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"userId\": \"{{userId}}\",\n  \"requestId\": \"{{requestId}}\",\n  \"response\": \"Accepted\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "description": "`response` is \"Accepted\" or \"Rejected\".\n\nUsed in: `lib/views/notification module/notification_page.dart, request_popup.dart`"
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "06 Fertilizer - Farmer & Delivery",
+      "description": "",
+      "item": [
+        {
+          "name": "Fetch Fertilizer List",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/fertilizer/fetch_fertilizer_list",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "fertilizer",
+                "fetch_fertilizer_list"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"userId\": \"{{userId}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "description": "Used in: `lib/views/fertilizers/fertilizer_api_service.dart`"
+          },
+          "response": []
+        },
+        {
+          "name": "Get Fertilizer Requests (farmer orders)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/fertilizer/get_fertilizer_requests",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "fertilizer",
+                "get_fertilizer_requests"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"farmerId\": \"{{userId}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "description": "Used in: `lib/views/fertilizers/fertilizer_api_service.dart`"
+          },
+          "response": []
+        },
+        {
+          "name": "Get Fertilizer Requests (delivery partner)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/fertilizer/get_fertilizer_requests",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "fertilizer",
+                "get_fertilizer_requests"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"isDeliveryPartner\": \"true\",\n  \"assignee\": \"{{userId}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "description": "`isDeliveryPartner` is sent as a string.\n\nUsed in: `lib/views/fertilizers/fertilizer_api_service.dart`"
+          },
+          "response": []
+        },
+        {
+          "name": "Book Fertilizer (online)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/fertilizer/book_fertilizer",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "fertilizer",
+                "book_fertilizer"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"userId\": \"{{userId}}\",\n  \"orderMode\": \"Online\",\n  \"paymentMode\": \"Cash\",\n  \"deliveryAddress\": \"Hittal siroor, Aland, Gulbarga - 585213\",\n  \"discount\": \"0\",\n  \"deliveryPincode\": \"585213\",\n  \"products\": [\n    {\n      \"id\": \"6b0ad2e605f391402c6f2498\",\n      \"quantity\": 2,\n      \"price\": 100,\n      \"store_id\": \"6aa79e713532d24460c15702\"\n    },\n    {\n      \"id\": \"6aa7ef68d15c6f492418629c\",\n      \"quantity\": 1,\n      \"price\": 90,\n      \"store_id\": \"6adb3ad25793fbc0eaf67c64\"\n    }\n  ]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "description": "Place a fertilizer order. Each product line carries its unit price and seller store_id; discount is the percent from fetch_fertilizer_list. paymentMode: Cash | Online. Response: {status: success|failure, message, results}."
+          },
+          "response": []
+        },
+        {
+          "name": "Add Rating",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/fertilizer/add_rating",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "fertilizer",
+                "add_rating"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"comment\": \"Good\",\n  \"rating\": 5,\n  \"fid\": \"{{productId}}\",\n  \"userId\": \"{{userId}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "description": "Used in: `lib/views/fertilizers/fertilizer_api_service.dart`"
+          },
+          "response": []
+        },
+        {
+          "name": "Cancel Fertilizer Order",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/fertilizer/cancel_fertilizer_order",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "fertilizer",
+                "cancel_fertilizer_order"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"orderId\": \"{{orderId}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "description": "Used in: `lib/views/fertilizers/fertilizer_api_service.dart`"
+          },
+          "response": []
+        },
+        {
+          "name": "Mark As Delivered",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/fertilizer/mark_as_delivered",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "fertilizer",
+                "mark_as_delivered"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"orderId\": \"{{orderId}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "description": "Used in: `lib/views/fertilizers/fertilizer_api_service.dart`"
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "07 Partner (FPO / Dealer / Retailer)",
+      "description": "",
+      "item": [
+        {
+          "name": "Get Dashboard Data",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/admin/get_dashboard_data",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "admin",
+                "get_dashboard_data"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"userId\": \"{{partnerAdminUserId}}\",\n  \"storeId\": \"{{storeId}}\",\n  \"userType\": \"{{partnerUserType}}\",\n  \"storeList\": [\n    \"{{storeId}}\"\n  ]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "description": "Used in: `lib/views/partner/partner_main_dashboard_page.dart`"
+          },
+          "response": []
+        },
+        {
+          "name": "Fetch Retailer Inventory",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/retailer_inventory/fetch_inventory",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "retailer_inventory",
+                "fetch_inventory"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"storeId\": \"{{storeId}}\",\n  \"userId\": \"{{partnerAdminUserId}}\",\n  \"userType\": \"{{partnerUserType}}\",\n  \"search\": \"\",\n  \"currentPage\": 1,\n  \"pageSize\": 20,\n  \"status\": \"\",\n  \"availabilityRange\": \"\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "description": "Used in: `lib/views/partner/fpo_inventory_dashboard.dart`"
+          },
+          "response": []
+        },
+        {
+          "name": "Fetch Product List",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/retailer_inventory/fetch_product_list",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "retailer_inventory",
+                "fetch_product_list"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"storeId\": \"{{storeId}}\",\n  \"userId\": \"{{partnerAdminUserId}}\",\n  \"userType\": \"{{partnerUserType}}\",\n  \"currentPage\": 1,\n  \"pageSize\": 100\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "description": "Used in: `lib/views/partner/add_sales_entry_page.dart`"
+          },
+          "response": []
+        },
+        {
+          "name": "Search Farmers",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/user/search_farmers",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "user",
+                "search_farmers"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"storeId\": \"{{storeId}}\",\n  \"userId\": \"{{partnerAdminUserId}}\",\n  \"userType\": \"{{partnerUserType}}\",\n  \"search\": \"ram\",\n  \"global\": true\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "description": "Used in: `lib/views/partner/add_sales_entry_page.dart`"
+          },
+          "response": []
+        },
+        {
+          "name": "Insert User (partner adds farmer)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/user/insert_user",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "user",
+                "insert_user"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"fullName\": \"New Farmer\",\n  \"phoneNumber\": \"9999999999\",\n  \"address\": \"Village\",\n  \"pincode\": \"\",\n  \"district\": \"\",\n  \"taluka\": \"\",\n  \"village\": \"Village\",\n  \"gender\": \"\",\n  \"dob\": \"\",\n  \"isLabour\": \"\",\n  \"workCategory\": \"\",\n  \"workSubCategory\": []\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "description": "Used in: `lib/views/partner/add_sales_entry_page.dart`"
+          },
+          "response": []
+        },
+        {
+          "name": "Book Fertilizer (offline sales entry)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/fertilizer/book_fertilizer",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "fertilizer",
+                "book_fertilizer"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"userId\": \"{{userId}}\",\n  \"orderMode\": \"Online\",\n  \"paymentMode\": \"Cash\",\n  \"deliveryAddress\": \"Hittal siroor, Aland, Gulbarga - 585213\",\n  \"discount\": \"0\",\n  \"deliveryPincode\": \"585213\",\n  \"products\": [\n    {\n      \"id\": \"6b0ad2e605f391402c6f2498\",\n      \"quantity\": 2,\n      \"price\": 100,\n      \"store_id\": \"6aa79e713532d24460c15702\"\n    },\n    {\n      \"id\": \"6aa7ef68d15c6f492418629c\",\n      \"quantity\": 1,\n      \"price\": 90,\n      \"store_id\": \"6adb3ad25793fbc0eaf67c64\"\n    }\n  ]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "description": "Place a fertilizer order. Each product line carries its unit price and seller store_id; discount is the percent from fetch_fertilizer_list. paymentMode: Cash | Online. Response: {status: success|failure, message, results}."
+          },
+          "response": []
+        },
+        {
+          "name": "Fetch Fertilizer Orders (sales)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/fertilizer/fetch_fertilizer_orders",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "fertilizer",
+                "fetch_fertilizer_orders"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"storeId\": \"{{storeId}}\",\n  \"userId\": \"{{partnerAdminUserId}}\",\n  \"userType\": \"{{partnerUserType}}\",\n  \"search\": \"\",\n  \"currentPage\": 1,\n  \"pageSize\": 20,\n  \"status\": \"\",\n  \"fromDate\": \"\",\n  \"toDate\": \"\",\n  \"bookMode\": \"Offline\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "description": "Used in: `lib/views/partner/fpo_sales_dashboard.dart`"
+          },
+          "response": []
+        },
+        {
+          "name": "Get Fertilizer Order By Id",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/fertilizer/get_fertilizer_order_by_id",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "fertilizer",
+                "get_fertilizer_order_by_id"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"orderId\": \"{{orderId}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "description": "Used in: `lib/views/partner/order_detail_page.dart`"
+          },
+          "response": []
+        },
+        {
+          "name": "Repay Order Credit",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/fertilizer/repay_order_credit",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "fertilizer",
+                "repay_order_credit"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"orderId\": \"{{orderId}}\",\n  \"farmerId\": \"{{farmerId}}\",\n  \"amount\": 200\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "description": "Used in: `lib/views/partner/order_detail_page.dart`"
+          },
+          "response": []
+        },
+        {
+          "name": "Get Credit Farmers",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/fertilizer/get_credit_farmers",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "fertilizer",
+                "get_credit_farmers"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"storeId\": \"{{storeId}}\",\n  \"userId\": \"{{partnerAdminUserId}}\",\n  \"userType\": \"{{partnerUserType}}\",\n  \"search\": \"\",\n  \"currentPage\": 1,\n  \"pageSize\": 20\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "description": "Used in: `lib/views/partner/fpo_credit_dashboard.dart`"
+          },
+          "response": []
+        },
+        {
+          "name": "Get Farmer Credit Orders",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/fertilizer/get_farmer_credit_orders",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "fertilizer",
+                "get_farmer_credit_orders"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"storeId\": \"{{storeId}}\",\n  \"userId\": \"{{partnerAdminUserId}}\",\n  \"userType\": \"{{partnerUserType}}\",\n  \"farmerId\": \"{{farmerId}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "description": "Used in: `lib/views/partner/credit_farmer_orders_sheet.dart`"
+          },
+          "response": []
+        },
+        {
+          "name": "Get Ledger Statement",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/ledger/get_ledger_statement",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "ledger",
+                "get_ledger_statement"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"storeId\": \"{{storeId}}\",\n  \"userId\": \"{{partnerAdminUserId}}\",\n  \"userType\": \"{{partnerUserType}}\",\n  \"direction\": \"sale\",\n  \"fromDate\": \"2026-11-01\",\n  \"toDate\": \"2026-12-10\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "description": "`direction`: \"sale\" for Dealer, \"purchase\" for Retailer. No paging.\n\nUsed in: `lib/views/partner/partner_ledger_page.dart`"
+          },
+          "response": []
+        },
+        {
+          "name": "Fetch Orders (pre-orders placed)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/dealer_preorder/fetch_orders",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "dealer_preorder",
+                "fetch_orders"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"storeId\": \"{{storeId}}\",\n  \"userId\": \"{{partnerAdminUserId}}\",\n  \"userType\": \"{{partnerUserType}}\",\n  \"search\": \"\",\n  \"currentPage\": 1,\n  \"pageSize\": 20,\n  \"status\": \"\",\n  \"fromDate\": \"\",\n  \"toDate\": \"\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "description": "Used in: `lib/views/partner/partner_orders_page.dart`"
+          },
+          "response": []
+        },
+        {
+          "name": "Fetch Incoming Orders",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/dealer_preorder/fetch_incoming_orders",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "dealer_preorder",
+                "fetch_incoming_orders"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"userId\": \"{{partnerAdminUserId}}\",\n  \"search\": \"\",\n  \"currentPage\": 1,\n  \"pageSize\": 20,\n  \"status\": \"\",\n  \"dealerPaymentStatus\": \"\",\n  \"fromDate\": \"\",\n  \"toDate\": \"\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "description": "For the 'Pending Payment' tab the app sends status \"\" and dealerPaymentStatus \"Pending\".\n\nUsed in: `lib/views/partner/partner_orders_page.dart`"
+          },
+          "response": []
+        },
+        {
+          "name": "Fetch Kisandesk Catalog Products",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/kisandesk_catalog/fetch_products",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "kisandesk_catalog",
+                "fetch_products"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"userId\": \"{{partnerAdminUserId}}\",\n  \"search\": \"\",\n  \"currentPage\": 1,\n  \"pageSize\": 20,\n  \"status\": \"\",\n  \"category\": \"\",\n  \"userType\": \"{{partnerUserType}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "description": "Used in: `lib/views/partner/dealer_products_pages.dart`"
+          },
+          "response": []
+        },
+        {
+          "name": "Fetch Dealer Inventory",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/dealer_inventory/fetch_inventory",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "dealer_inventory",
+                "fetch_inventory"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"userId\": \"{{partnerAdminUserId}}\",\n  \"search\": \"\",\n  \"currentPage\": 1,\n  \"pageSize\": 20,\n  \"status\": \"\",\n  \"category\": \"\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "description": "Used in: `lib/views/partner/dealer_products_pages.dart`"
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "08 Labour",
+      "description": "",
+      "item": [
+        {
+          "name": "Create Labours Request",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/admin/create_labours_request",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "admin",
+                "create_labours_request"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"farmer_id\": \"{{userId}}\",\n  \"labour_type\": \"Daily\",\n  \"work_date_from\": \"2026-12-15\",\n  \"work\": \"Weeding\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "description": "Used in: `lib/views/laborers/Labourrequest_new.dart`"
+          },
+          "response": []
+        },
+        {
+          "name": "Get Labours Request",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/admin/get_labours_request",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "admin",
+                "get_labours_request"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"farmer_id\": \"{{userId}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "description": "Used in: `lib/views/laborers/Labour_Booking.dart, Labour_orders.dart, lib/views/home/DashboardTab_page.dart`"
+          },
+          "response": []
+        },
+        {
+          "name": "Mark As Labour (hardcoded IP)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "http://3.110.121.159/api/user/mark_as_labour",
+              "protocol": "http",
+              "host": [
+                "3",
+                "110",
+                "121",
+                "159"
+              ],
+              "path": [
+                "api",
+                "user",
+                "mark_as_labour"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"userId\": \"{{userId}}\",\n  \"isLabour\": \"true\",\n  \"labourMode\": \"daily\",\n  \"labourSkills\": [\n    \"weeding\"\n  ]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "description": "NOTE: hardcoded to http://3.110.121.159, not KD.api.\n\nUsed in: `lib/views/other/AddMeAsLabour_page.dart`"
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "09 Marketplace & Mandi",
+      "description": "",
+      "item": [
+        {
+          "name": "Get All Market Posts",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/admin/getAll_market_post",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "admin",
+                "getAll_market_post"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"category\": \"crop\",\n  \"search\": \"\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "description": "category: crop | cattle | land | machinery.\n\nUsed in: `lib/views/marketplace/Market_page.dart`"
+          },
+          "response": []
+        },
+        {
+          "name": "Insert Market Post",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/admin/insert_market_post",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "admin",
+                "insert_market_post"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"farmer_id\": \"{{userId}}\",\n  \"phoneNumber\": \"{{phoneNumber}}\",\n  \"cropName\": \"Tur Dal\",\n  \"description\": \"Fresh stock\",\n  \"price\": 5000,\n  \"quantity\": 1,\n  \"state\": \"Karnataka\",\n  \"district\": \"Kalaburagi\",\n  \"taluka\": \"Jevargi\",\n  \"village\": \"Sample Village\",\n  \"pincode\": \"585213\",\n  \"category\": \"crop\",\n  \"fileName\": \"{{fileName}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "description": "Upload the image with Upload Document first. `quantity` is a placeholder the backend still requires.\n\nUsed in: `lib/views/other/add_page.dart`"
+          },
+          "response": []
+        },
+        {
+          "name": "Insert Market Post (AddMarketPostPage variant)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/admin/insert_market_post",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "admin",
+                "insert_market_post"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"title\": \"Title\",\n  \"description\": \"Desc\",\n  \"imageUrl\": \"\",\n  \"userId\": \"{{userId}}\",\n  \"timestamp\": 1765360000000\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "description": "Used in: `lib/views/posts/AddMarketPostPage.dart`"
+          },
+          "response": []
+        },
+        {
+          "name": "Fetch Mandi Rates",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/admin/fetch_mandi_rates",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "admin",
+                "fetch_mandi_rates"
+              ]
+            },
+            "description": "POST with no body.\n\nUsed in: `lib/views/mandi/mandiService.dart, mandiRates.dart`"
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "10 Legacy / unreferenced screens",
+      "description": "These calls live in Dart files that no other file imports, so they are probably not reachable in the current app.",
+      "item": [
+        {
+          "name": "Get All Market Posts (old IP)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "http://3.110.121.159/api/admin/getAll_market_post",
+              "protocol": "http",
+              "host": [
+                "3",
+                "110",
+                "121",
+                "159"
+              ],
+              "path": [
+                "api",
+                "admin",
+                "getAll_market_post"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"category\": \"land\",\n  \"search\": \"\",\n  \"currentPage\": \"1\",\n  \"pageSize\": \"10\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "description": "Used in: `lib/views/agriculture/Land_page.dart, cattle/Cattle_Page.dart, farmers/FarmerPage.dart`"
+          },
+          "response": []
+        },
+        {
+          "name": "Fetch Post By User Id",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/admin/fetchpost_by_userid",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "admin",
+                "fetchpost_by_userid"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"user_id\": \"{{userId}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "description": "Used in: `lib/views/marketplace/mypostdetails.dart, lib/views/posts/mypost.dart (old IP)`"
+          },
+          "response": []
+        },
+        {
+          "name": "Delete Market Post",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/admin/delete_market_post",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "admin",
+                "delete_market_post"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"updatedBy\": \"{{userId}}\",\n  \"post_id\": \"{{postId}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "description": "Used in: `lib/views/marketplace/mypostdetails.dart`"
+          },
+          "response": []
+        },
+        {
+          "name": "Get All Users (labours)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/user/get_all_users",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "user",
+                "get_all_users"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"model\": \"labours\",\n  \"pincode\": \"585213\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "description": "Used in: `lib/views/laborers/List_of_labours.dart`"
+          },
+          "response": []
+        },
+        {
+          "name": "Fetch Doctors List",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/app/fetch_doctors_list",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "app",
+                "fetch_doctors_list"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "description": "Used in: `lib/views/doctor/doctor_page.dart`"
+          },
+          "response": []
+        },
+        {
+          "name": "Get All Transactions By User (old IP)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "http://3.110.121.159/api/transaction/get_all_transcation_by_user",
+              "protocol": "http",
+              "host": [
+                "3",
+                "110",
+                "121",
+                "159"
+              ],
+              "path": [
+                "api",
+                "transaction",
+                "get_all_transcation_by_user"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"farmer_id\": \"{{userId}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "description": "Used in: `lib/views/transctions/Mytransaction_page.dart`"
+          },
+          "response": []
+        },
+        {
+          "name": "Weather - current (external)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "https://api.weatherapi.com/v1/current.json?key={{weatherApiKey}}&q=Kalaburagi",
+              "protocol": "https",
+              "host": [
+                "api",
+                "weatherapi",
+                "com"
+              ],
+              "path": [
+                "v1",
+                "current.json"
+              ],
+              "query": [
+                {
+                  "key": "key",
+                  "value": "{{weatherApiKey}}"
+                },
+                {
+                  "key": "q",
+                  "value": "Kalaburagi"
+                }
+              ]
+            },
+            "description": "weatherapi.com. Set `weatherApiKey` yourself.\n\nUsed in: `lib/views/whether/whetherinfo.dart`"
+          },
+          "response": []
+        }
+      ]
+    }
+  ],
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "https://dev.kisandesk.com/api"
+    },
+    {
+      "key": "phoneNumber",
+      "value": "9999999999"
+    },
+    {
+      "key": "otp",
+      "value": ""
+    },
+    {
+      "key": "fcmToken",
+      "value": ""
+    },
+    {
+      "key": "userId",
+      "value": ""
+    },
+    {
+      "key": "roleFarmer",
+      "value": "farmer"
+    },
+    {
+      "key": "pincode",
+      "value": "585213"
+    },
+    {
+      "key": "fileName",
+      "value": ""
+    },
+    {
+      "key": "requestId",
+      "value": ""
+    },
+    {
+      "key": "orderId",
+      "value": ""
+    },
+    {
+      "key": "machineId",
+      "value": ""
+    },
+    {
+      "key": "productId",
+      "value": ""
+    },
+    {
+      "key": "farmerId",
+      "value": ""
+    },
+    {
+      "key": "postId",
+      "value": ""
+    },
+    {
+      "key": "storeId",
+      "value": ""
+    },
+    {
+      "key": "partnerAdminUserId",
+      "value": ""
+    },
+    {
+      "key": "partnerUserType",
+      "value": ""
+    },
+    {
+      "key": "weatherApiKey",
+      "value": ""
+    }
+  ]
+}

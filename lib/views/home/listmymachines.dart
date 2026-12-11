@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
@@ -8,6 +9,7 @@ import '../services/api_config.dart';
 import '../../src/shared/presentation/widgets/app_message_dialog.dart';
 import '../../src/shared/presentation/widgets/smart_back_button.dart';
 import '../machinery/machine_owner_dashboard_page.dart';
+import '../machinery/machine_request_orders_page.dart';
 import '../machinery/mytransactionspage.dart';
 
 class ListMyMachinesPage extends StatefulWidget {
@@ -22,11 +24,113 @@ class _ListMyMachinesPageState extends State<ListMyMachinesPage> {
   bool isLoading = true;
   Map<String, String> machineryImages = {};
 
+  // ---------------------------------------------------------------------
+  // External machine owners: machines come from
+  // `machine_inventory/fetch_machine_inventory` (paged, searchable,
+  // filterable by availability) instead of `user/get_my_machines`.
+  // ---------------------------------------------------------------------
+  bool get _isOwner => UserSession.isExternalMachineOwner;
+  static const int _kPageSize = 10;
+  int _currentPage = 1;
+  int _total = 0;
+  bool _isLoadingMore = false;
+  String _search = '';
+  String _availabilityFilter = ''; // '' = all
+  Timer? _searchDebounce;
+  final _searchController = TextEditingController();
+  final _scrollController = ScrollController();
+
   @override
   void initState() {
     super.initState();
+    _scrollController.addListener(_onScroll);
     fetchMachines();
     _fetchMachineryImages();
+  }
+
+  @override
+  void dispose() {
+    _searchDebounce?.cancel();
+    _searchController.dispose();
+    _scrollController.dispose();
+    super.dispose();
+  }
+
+  void _onScroll() {
+    if (!_isOwner || _isLoadingMore || isLoading) return;
+    if (machines.length >= _total) return;
+    if (_scrollController.position.pixels >=
+        _scrollController.position.maxScrollExtent - 200) {
+      _fetchInventory(reset: false);
+    }
+  }
+
+  void _onSearchChanged(String value) {
+    _searchDebounce?.cancel();
+    _searchDebounce = Timer(const Duration(milliseconds: 400), () {
+      if (value.trim() == _search) return;
+      _search = value.trim();
+      _fetchInventory(reset: true);
+    });
+  }
+
+  Future<void> _fetchInventory({required bool reset}) async {
+    final userId = UserSession.userId;
+    if (userId == null) {
+      setState(() => isLoading = false);
+      return;
+    }
+    final page = reset ? 1 : _currentPage + 1;
+    setState(() {
+      if (reset) {
+        isLoading = true;
+      } else {
+        _isLoadingMore = true;
+      }
+    });
+
+    try {
+      final response = await http.post(
+        Uri.parse("${KD.api}/machine_inventory/fetch_machine_inventory"),
+        headers: KD.headers,
+        body: jsonEncode({
+          "userId": userId,
+          "search": _search,
+          "currentPage": page,
+          "pageSize": _kPageSize,
+          "availabilityStatus": _availabilityFilter,
+        }),
+      );
+      final data = jsonDecode(response.body);
+      if (!mounted) return;
+      if (response.statusCode == 200 && data["status"] == "success") {
+        final results = (data["results"] as List?) ?? [];
+        setState(() {
+          machines = reset ? results : [...machines, ...results];
+          _total = (data["total"] as num?)?.toInt() ?? machines.length;
+          _currentPage = page;
+        });
+      } else if (reset) {
+        setState(() {
+          machines = [];
+          _total = 0;
+        });
+      }
+    } catch (e) {
+      if (!mounted) return;
+      if (reset) {
+        showAppMessageDialog(context,
+            message: "Something_went_wrong._Please_try_again.".tr(),
+            isError: true);
+      }
+    } finally {
+      if (mounted) {
+        setState(() {
+          isLoading = false;
+          _isLoadingMore = false;
+        });
+      }
+    }
   }
 
   Future<void> _fetchMachineryImages() async {
@@ -115,6 +219,7 @@ class _ListMyMachinesPageState extends State<ListMyMachinesPage> {
   }
 
   Future<void> fetchMachines() async {
+    if (_isOwner) return _fetchInventory(reset: true);
     final String? farmerId = UserSession.userId;
 
     if (farmerId == null) {
@@ -501,6 +606,252 @@ class _ListMyMachinesPageState extends State<ListMyMachinesPage> {
     );
   }
 
+  /// Card for one `fetch_machine_inventory` item: machine, rate,
+  /// availability, work types, pincodes and operator. No edit/delete menu:
+  /// the old update/remove APIs only cover `get_my_machines` records.
+  Widget buildInventoryCard(Map machine) {
+    final String machineName = (machine["machine_name"] ?? "").toString();
+    final List workTypes = machine["machine_type"] ?? [];
+    final List pincodes = machine["pincodes"] ?? [];
+    final String ownImage = (machine["image"] ?? "").toString();
+    final String? imageUrl =
+        ownImage.isNotEmpty ? ownImage : machineryImages[machineName];
+    final rate = machine["rate_amount"];
+    final String rateType = (machine["rate_type"] ?? "").toString();
+    final String availability =
+        (machine["availability_status"] ?? "").toString();
+    final bool isAvailable = availability.toLowerCase() == 'available';
+    final String operator = machine["is_self_operated"] == true
+        ? tr('Myself')
+        : (machine["operator_name"] ?? "").toString();
+    const muted = TextStyle(fontSize: 11.5, color: Color(0xFF64748B));
+
+    Widget placeholder() => Container(
+          height: 88,
+          width: double.infinity,
+          color: Colors.teal.shade50,
+          child: const Icon(Icons.agriculture, size: 36, color: Colors.teal),
+        );
+
+    return Card(
+      margin: EdgeInsets.zero,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+      elevation: 2,
+      clipBehavior: Clip.antiAlias,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Stack(
+            children: [
+              imageUrl == null || imageUrl.isEmpty
+                  ? placeholder()
+                  : Image.network(
+                      imageUrl,
+                      height: 88,
+                      width: double.infinity,
+                      fit: BoxFit.cover,
+                      errorBuilder: (_, __, ___) => placeholder(),
+                    ),
+              if (availability.isNotEmpty)
+                Positioned(
+                  top: 6,
+                  right: 6,
+                  child: Container(
+                    padding:
+                        const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                    decoration: BoxDecoration(
+                      color: isAvailable
+                          ? const Color(0xFF15803D)
+                          : const Color(0xFF64748B),
+                      borderRadius: BorderRadius.circular(20),
+                    ),
+                    child: Text(
+                      isAvailable ? tr('MO_Available') : tr('MO_Unavailable'),
+                      style: const TextStyle(
+                          color: Colors.white,
+                          fontSize: 10.5,
+                          fontWeight: FontWeight.w600),
+                    ),
+                  ),
+                ),
+            ],
+          ),
+          Expanded(
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(10, 8, 10, 8),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    machineName,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(
+                      color: Colors.teal,
+                      fontSize: 14,
+                      fontWeight: FontWeight.bold,
+                    ),
+                  ),
+                  if (rate != null)
+                    Text(
+                      rateType.isEmpty ? '₹$rate' : '₹$rate / $rateType',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                          fontSize: 12.5, fontWeight: FontWeight.w700),
+                    ),
+                  const SizedBox(height: 4),
+                  if (workTypes.isNotEmpty)
+                    Text(
+                      "${tr('Works')}: ${workTypes.join(', ')}",
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: muted,
+                    ),
+                  if (pincodes.isNotEmpty)
+                    Row(
+                      children: [
+                        const Icon(Icons.location_on_outlined,
+                            size: 13, color: Color(0xFF64748B)),
+                        const SizedBox(width: 2),
+                        Expanded(
+                          child: Text(pincodes.join(', '),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: muted),
+                        ),
+                      ],
+                    ),
+                  const Spacer(),
+                  if (operator.isNotEmpty)
+                    Row(
+                      children: [
+                        const Icon(Icons.engineering_outlined,
+                            size: 13, color: Color(0xFF64748B)),
+                        const SizedBox(width: 2),
+                        Expanded(
+                          child: Text(operator,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: muted),
+                        ),
+                      ],
+                    ),
+                ],
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  /// Owner view: search + availability filter above a paged grid.
+  Widget _buildOwnerBody() {
+    const brand = Color(0xFF2E7D65);
+    final filters = {
+      '': tr('All'),
+      'Available': tr('MO_Available'),
+      'Unavailable': tr('MO_Unavailable'),
+    };
+    return Column(
+      children: [
+        Padding(
+          padding: const EdgeInsets.fromLTRB(10, 10, 10, 0),
+          child: TextField(
+            controller: _searchController,
+            onChanged: _onSearchChanged,
+            decoration: InputDecoration(
+              hintText: tr('MO_Search_machines'),
+              prefixIcon: const Icon(Icons.search),
+              filled: true,
+              fillColor: Colors.white,
+              isDense: true,
+              border: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(12),
+                borderSide: BorderSide(color: Colors.grey.shade300),
+              ),
+              enabledBorder: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(12),
+                borderSide: BorderSide(color: Colors.grey.shade300),
+              ),
+            ),
+          ),
+        ),
+        SizedBox(
+          height: 48,
+          child: ListView(
+            scrollDirection: Axis.horizontal,
+            padding: const EdgeInsets.symmetric(horizontal: 10),
+            children: filters.entries
+                .map((f) => Padding(
+                      padding: const EdgeInsets.only(right: 8),
+                      child: ChoiceChip(
+                        label: Text(f.value),
+                        selected: _availabilityFilter == f.key,
+                        selectedColor: brand.withOpacity(0.15),
+                        onSelected: (_) {
+                          if (_availabilityFilter == f.key) return;
+                          setState(() => _availabilityFilter = f.key);
+                          _fetchInventory(reset: true);
+                        },
+                      ),
+                    ))
+                .toList(),
+          ),
+        ),
+        Expanded(
+          child: isLoading
+              ? const Center(child: CircularProgressIndicator())
+              : RefreshIndicator(
+                  onRefresh: fetchMachines,
+                  child: machines.isEmpty
+                      ? ListView(
+                          physics: const AlwaysScrollableScrollPhysics(),
+                          children: [
+                            const SizedBox(height: 80),
+                            Icon(Icons.agriculture_outlined,
+                                size: 64, color: Colors.grey.shade400),
+                            const SizedBox(height: 16),
+                            Text(
+                              _search.isEmpty && _availabilityFilter.isEmpty
+                                  ? "No_Machines_Added_Yet"
+                                  : "No_machines_found",
+                              style: const TextStyle(
+                                  fontSize: 17, fontWeight: FontWeight.bold),
+                              textAlign: TextAlign.center,
+                            ).tr(),
+                          ],
+                        )
+                      : GridView.builder(
+                          controller: _scrollController,
+                          physics: const AlwaysScrollableScrollPhysics(),
+                          // Bottom space keeps the last row clear of the
+                          // Add Machine button.
+                          padding: const EdgeInsets.fromLTRB(10, 0, 10, 90),
+                          gridDelegate:
+                              const SliverGridDelegateWithFixedCrossAxisCount(
+                            crossAxisCount: 2,
+                            crossAxisSpacing: 10,
+                            mainAxisSpacing: 10,
+                            mainAxisExtent: 240,
+                          ),
+                          itemCount:
+                              machines.length + (_isLoadingMore ? 1 : 0),
+                          itemBuilder: (context, index) {
+                            if (index >= machines.length) {
+                              return const Center(
+                                  child: CircularProgressIndicator());
+                            }
+                            return buildInventoryCard(machines[index]);
+                          },
+                        ),
+                ),
+        ),
+      ],
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     return SmartPopScope(
@@ -520,7 +871,9 @@ class _ListMyMachinesPageState extends State<ListMyMachinesPage> {
               onPressed: () => Navigator.push(
                 context,
                 MaterialPageRoute(
-                    builder: (_) => const MachineOwnerDashboardPage()),
+                    builder: (_) => _isOwner
+                        ? const MachineRequestOrdersPage()
+                        : const MachineOwnerDashboardPage()),
               ),
             ),
             IconButton(
@@ -533,7 +886,9 @@ class _ListMyMachinesPageState extends State<ListMyMachinesPage> {
             ),
           ],
         ),
-        body: isLoading
+        body: _isOwner
+            ? _buildOwnerBody()
+            : isLoading
             ? const Center(child: CircularProgressIndicator())
             : machines.isEmpty
                 ? Center(

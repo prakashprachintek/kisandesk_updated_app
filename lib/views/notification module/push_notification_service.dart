@@ -1,4 +1,7 @@
+import 'dart:async';
 import 'dart:convert';
+import 'dart:typed_data';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
@@ -7,8 +10,10 @@ import 'package:mainproject1/views/notification module/ringtone_service.dart';
 import 'notification_data.dart';
 import '../../main.dart';
 import './request_popup.dart';
+import 'fertilizer_order_popup.dart';
 import 'package:get/get.dart';
 import '../home/HomePage.dart';
+import '../machinery/orderTransactionTab.dart';
 import '../services/api_config.dart';
 import '../services/user_session.dart';
 
@@ -28,7 +33,13 @@ class PushNotificationService {
   /// Shows the accept/ignore popup for a machinery request, skipping it if
   /// one for the same request is already on screen.
   static void showRequestPopup(BuildContext context, Map<String, dynamic> data) {
-    final reqId = data['reqId']?.toString();
+    if (kDebugMode) debugPrint('Push data for popup: ${jsonEncode(data)}');
+    // Fertilizer orders get their order-details popup, not accept/ignore.
+    if (FertilizerOrderPush.matches(data)) {
+      _showFertilizerOrder(data);
+      return;
+    }
+    final reqId = NotificationData.fromMap(data).reqId;
     if (reqId != null && reqId.isNotEmpty && reqId == _activeRequestId) {
       return;
     }
@@ -45,6 +56,28 @@ class PushNotificationService {
     });
   }
 
+  /// The device's FCM token, for `verify_otp`. Retries a few times (the
+  /// first call after install can fail while Play services registers the
+  /// app) and never throws, so login still works if no token is available.
+  static Future<String?> getFcmToken() async {
+    for (var attempt = 1; attempt <= 3; attempt++) {
+      try {
+        final token =
+            await _messaging.getToken().timeout(const Duration(seconds: 10));
+        if (token != null && token.isNotEmpty) {
+          debugPrint('FCM token ready (${token.length} chars)');
+          return token;
+        }
+      } catch (e) {
+        debugPrint('FCM token attempt $attempt failed: $e');
+      }
+      if (attempt < 3) {
+        await Future.delayed(Duration(seconds: attempt));
+      }
+    }
+    return null;
+  }
+
   // 🔥 store notification for killed state
   static Map<String, dynamic>? pendingNotificationData;
 
@@ -58,7 +91,11 @@ class PushNotificationService {
       sound: true,
     );
 
-    String? token = await _messaging.getToken();
+    // Warm up the token in the background. main() awaits initialize()
+    // before drawing the first screen, and with no network the retries can
+    // take ~30s, so this must not be awaited. getFcmToken never throws, and
+    // verify_otp fetches the token itself at login.
+    unawaited(getFcmToken());
 
     // FCM tokens can rotate after login (app reinstall, data clear, token
     // expiry) — the backend only ever learns the token sent once at
@@ -71,20 +108,34 @@ class PushNotificationService {
     // FOREGROUND
     // ======================
     FirebaseMessaging.onMessage.listen((RemoteMessage message) {
-
-      RingtoneService.start();
-
       final data = message.data;
 
-      Future.delayed(const Duration(milliseconds: 300), () {
-        final context = MyApp.navigatorKey.currentContext;
+      // Fertilizer orders: no ringing, just the order details.
+      if (_isFertilizerOrder(message)) {
+        _showFertilizerOrder(data,
+            title: message.notification?.title,
+            body: message.notification?.body);
+        _showLocalNotification(message, silent: true);
+        return;
+      }
 
-        if (context != null) {
-          showRequestPopup(context, data);
-        }
-      });
+      // App is open: ring with the phone's default ringtone ourselves and
+      // post the tray entry on the silent channel, so it isn't heard twice.
+      if (isOrderUpdate(data)) {
+        // e.g. the farmer's "operator accepted your order" — no
+        // accept/ignore popup, just ring briefly.
+        RingtoneService.ringOnce();
+      } else {
+        RingtoneService.start();
+        Future.delayed(const Duration(milliseconds: 300), () {
+          final context = MyApp.navigatorKey.currentContext;
+          if (context != null) {
+            showRequestPopup(context, data);
+          }
+        });
+      }
 
-      _showLocalNotification(message);
+      _showLocalNotification(message, silent: true);
     });
 
     // ======================
@@ -129,19 +180,78 @@ class PushNotificationService {
   // ======================
   // LOCAL NOTIFICATION INIT
   // ======================
+  /// Rings with the phone's default ringtone. Also the manifest's
+  /// `default_notification_channel_id`, so pushes Android displays itself
+  /// (app closed, payload with a `notification` block) ring the same way.
+  static const String ringChannelId = 'booking_ringtone_channel';
+
+  /// Same notifications while the app is open — RingtoneService plays the
+  /// sound then, so the tray entry itself stays quiet.
+  static const String silentChannelId = 'booking_silent_channel';
+
+  /// Older channel that played the bundled alert.mp3. Android never lets
+  /// an app change a channel's sound after creation, hence new channels.
+  static const String _legacyChannelId = 'request_channel';
+
+  /// Fertilizer order pushes: shown, never rung. For pushes Android shows
+  /// itself (app closed, payload with a `notification` block) the backend
+  /// should set `android.notification.channel_id` to this, otherwise they
+  /// land on the default ring channel.
+  static const String fertilizerChannelId = 'fertilizer_orders_channel';
+
+  static bool _isFertilizerOrder(RemoteMessage m) =>
+      FertilizerOrderPush.matches(m.data,
+          title: m.notification?.title, body: m.notification?.body);
+
+  static void _showFertilizerOrder(Map<String, dynamic> data,
+      {String? title, String? body}) {
+    int retries = 0;
+    void tryShow() {
+      final context = MyApp.navigatorKey.currentContext;
+      if (context != null) {
+        showDialog(
+          context: context,
+          builder: (_) => FertilizerOrderPopup(
+            order: FertilizerOrderPush.fromData(data, title: title, body: body),
+          ),
+        );
+      } else if (retries++ < 5) {
+        Future.delayed(const Duration(milliseconds: 300), tryShow);
+      }
+    }
+
+    tryShow();
+  }
+
   static Future<void> initializeLocalNotifications() async {
-    const AndroidNotificationChannel channel = AndroidNotificationChannel(
-      'request_channel',
-      'Request Notifications',
+    final android = _localNotifications.resolvePlatformSpecificImplementation<
+        AndroidFlutterLocalNotificationsPlugin>();
+
+    await android?.deleteNotificationChannel(_legacyChannelId);
+    await android?.createNotificationChannel(const AndroidNotificationChannel(
+      ringChannelId,
+      'Machine bookings',
+      description: 'New booking requests and order updates',
       importance: Importance.max,
       playSound: true,
-      sound: RawResourceAndroidNotificationSound('alert'),
-    );
-
-    await _localNotifications
-        .resolvePlatformSpecificImplementation<
-            AndroidFlutterLocalNotificationsPlugin>()
-        ?.createNotificationChannel(channel);
+      sound: UriAndroidNotificationSound('content://settings/system/ringtone'),
+      audioAttributesUsage: AudioAttributesUsage.notificationRingtone,
+    ));
+    await android?.createNotificationChannel(const AndroidNotificationChannel(
+      fertilizerChannelId,
+      'Fertilizer orders',
+      description: 'Agri Inputs order updates',
+      importance: Importance.high,
+      playSound: false,
+      enableVibration: false,
+    ));
+    await android?.createNotificationChannel(const AndroidNotificationChannel(
+      silentChannelId,
+      'Machine bookings (in app)',
+      description: 'Shown while the app is open',
+      importance: Importance.high,
+      playSound: false,
+    ));
 
     const androidSettings =
         AndroidInitializationSettings('@mipmap/ic_launcher');
@@ -160,20 +270,66 @@ class PushNotificationService {
   // ======================
   // SHOW LOCAL NOTIFICATION
   // ======================
-  static Future<void> _showLocalNotification(RemoteMessage message) async {
-    const androidDetails = AndroidNotificationDetails(
-      'request_channel',
-      'Request Notifications',
+  /// Whether a push is an update on the user's own order (e.g. the
+  /// operator accepted it) rather than a new booking request to act on.
+  /// The backend should send `type: "order_accepted"` (or another
+  /// `order_*` type) for these; `status: accepted/confirmed` is also
+  /// recognised.
+  static bool isOrderUpdate(Map<String, dynamic> data) {
+    if (FertilizerOrderPush.matches(data)) return false;
+    final type = (data['type'] ?? '').toString().trim().toLowerCase();
+    if (type.startsWith('order_')) return true;
+    if (type.isNotEmpty) return false;
+    final status = (data['status'] ?? '').toString().trim().toLowerCase();
+    return status == 'accepted' || status == 'confirmed';
+  }
+
+  static Future<void> _showLocalNotification(RemoteMessage message,
+      {bool silent = false}) async {
+    if (_isFertilizerOrder(message)) {
+      final order = FertilizerOrderPush.fromData(message.data,
+          title: message.notification?.title,
+          body: message.notification?.body);
+      await _localNotifications.show(
+        DateTime.now().millisecondsSinceEpoch ~/ 1000,
+        order.title.isNotEmpty
+            ? order.title
+            : (order.isUpdate ? 'Order update' : 'New fertilizer order'),
+        [
+          if (order.orderId.isNotEmpty) order.orderId,
+          order.summary,
+        ].where((e) => e.isNotEmpty).join(' · '),
+        const NotificationDetails(
+          android: AndroidNotificationDetails(
+            fertilizerChannelId,
+            'Fertilizer orders',
+            importance: Importance.high,
+            priority: Priority.high,
+            playSound: false,
+            enableVibration: false,
+            category: AndroidNotificationCategory.status,
+          ),
+        ),
+        payload: jsonEncode(message.data),
+      );
+      return;
+    }
+    final isUpdate = isOrderUpdate(message.data);
+    final androidDetails = AndroidNotificationDetails(
+      silent ? silentChannelId : ringChannelId,
+      silent ? 'Machine bookings (in app)' : 'Machine bookings',
       importance: Importance.max,
       priority: Priority.high,
-      playSound: true,
-      sound: RawResourceAndroidNotificationSound('alert'),
-      // A machine request is time-sensitive (the owner is expected to
+      // A new request is time-sensitive (the operator is expected to
       // accept/ignore promptly), so treat it like an incoming call: wake
-      // a locked screen instead of just posting a silent tray icon, and
-      // show full content on the lock screen rather than a redacted one.
-      fullScreenIntent: true,
-      category: AndroidNotificationCategory.call,
+      // a locked screen and keep ringing until it's opened (FLAG_INSISTENT).
+      fullScreenIntent: !isUpdate,
+      category: isUpdate
+          ? AndroidNotificationCategory.status
+          : AndroidNotificationCategory.call,
+      additionalFlags:
+          (!isUpdate && !silent) ? Int32List.fromList(const [4]) : null,
+      timeoutAfter: (!isUpdate && !silent) ? 45000 : null,
       visibility: NotificationVisibility.public,
     );
 
@@ -193,12 +349,11 @@ class PushNotificationService {
 
     final title = _firstNonEmpty([
       message.notification?.title,
-      requestInfo.farmerName.isNotEmpty
-          ? 'New request from ${requestInfo.farmerName}'
-          : null,
       message.data['title']?.toString(),
+      if (!isUpdate && requestInfo.farmerName.isNotEmpty)
+        'New request from ${requestInfo.farmerName}',
     ]) ??
-        'New Machine Request';
+        (isUpdate ? 'Your machine order was accepted' : 'New Machine Request');
 
     final body = _firstNonEmpty([
       message.notification?.body,
@@ -208,10 +363,11 @@ class PushNotificationService {
         '';
 
     await _localNotifications.show(
-      DateTime.now().millisecondsSinceEpoch,
+      // Notification ids are 32-bit ints.
+      DateTime.now().millisecondsSinceEpoch ~/ 1000,
       title,
       body,
-      const NotificationDetails(android: androidDetails),
+      NotificationDetails(android: androidDetails),
       payload: jsonEncode(message.data),
     );
   }
@@ -227,17 +383,27 @@ class PushNotificationService {
   // HANDLE TAP
   // ======================
   static void _handleNotificationTap(RemoteMessage message) {
-    final data = message.data;
-
-    Get.offAll(() => HomePage());
-
-    Future.delayed(const Duration(milliseconds: 500), () {
-      _showPopupWhenReady(data);
-    });
+    _navigate(message.data);
   }
 
   static void _navigate(Map<String, dynamic> data) {
+    RingtoneService.stop();
     Get.offAll(() => HomePage());
+
+    if (FertilizerOrderPush.matches(data)) {
+      Future.delayed(const Duration(milliseconds: 500),
+          () => _showFertilizerOrder(data));
+      return;
+    }
+
+    // Order updates open the farmer's own bookings; new requests show the
+    // accept/ignore popup.
+    if (isOrderUpdate(data)) {
+      Future.delayed(const Duration(milliseconds: 500), () {
+        Get.to(() => const Ordertransactiontab());
+      });
+      return;
+    }
 
     Future.delayed(const Duration(milliseconds: 500), () {
       _showPopupWhenReady(data);

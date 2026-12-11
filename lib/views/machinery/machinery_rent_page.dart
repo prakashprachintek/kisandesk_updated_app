@@ -3,12 +3,9 @@ import 'package:http/http.dart' as http;
 import 'package:flutter/material.dart';
 import 'package:carousel_slider/carousel_slider.dart';
 import 'package:mainproject1/views/machinery/order_detail_page.dart';
-import 'package:mainproject1/views/machinery/myorderspage.dart';
 import '../services/user_session.dart';
 import '../services/api_config.dart';
-import 'bookpage.dart';
 import 'orderTransactionTab.dart';
-import 'package:mainproject1/views/profile/personalDetailsPage.dart';
 import 'package:easy_localization/easy_localization.dart';
 import 'machine_selection_page.dart';
 
@@ -21,15 +18,15 @@ class MachineryRentPage extends StatefulWidget {
 
 class _MachineryRentPageState extends State<MachineryRentPage> {
   final List<String> imagePaths = [
+    'assets/machinery/machine_type/drone.jpg',
     'assets/machinery/machine_type/JCB.jpeg',
     'assets/machinery/machine_type/harvester.jpg',
-    'assets/machinery/machine_type/rotavator.jpg',
     'assets/machinery/machine_type/tractor.jpg',
   ];
   Map<String, String> machineImages = {};
   bool isMachineLoading = true;
 
-  List<Map<String, String>> recentOrders = [];
+  List<Map<String, dynamic>> recentOrders = [];
   bool isLoading = true;
   String? errorMessage;
 
@@ -81,6 +78,21 @@ class _MachineryRentPageState extends State<MachineryRentPage> {
     }
   }
 
+  /// Newest first by the real timestamp (string compare breaks when the
+  /// API mixes formats or omits created_at).
+  static int _newestFirst(Map<String, dynamic> a, Map<String, dynamic> b) {
+    final da = DateTime.tryParse(a['createdAt']?.toString() ?? '');
+    final db = DateTime.tryParse(b['createdAt']?.toString() ?? '');
+    if (da == null && db == null) return 0;
+    if (da == null) return 1;
+    if (db == null) return -1;
+    return db.compareTo(da);
+  }
+
+  /// Shows the user's single latest order. Farmer accounts book through
+  /// app/request_machine_rental, so their orders live in
+  /// get_my_machine_rental_requests (same source as My Orders) — the old
+  /// get_machinary_orders call never returned their newest booking.
   Future<void> _fetchRecentOrders() async {
     if (UserSession.userId == null) {
       setState(() {
@@ -90,65 +102,125 @@ class _MachineryRentPageState extends State<MachineryRentPage> {
       return;
     }
 
-    final url = Uri.parse("${KD.api}/app/get_machinary_orders");
-
     try {
-      final response = await http.post(
-        url,
-        body:
-            jsonEncode({"userId": UserSession.userId, "type": "transactions"}),
-        headers: {
-          "Content-Type": "application/json",
-        },
-      );
-
-      if (response.statusCode == 200) {
-        final json = jsonDecode(response.body);
-        if (json['status'] == 'success') {
-          final List results = json['results'] ?? [];
-          results.sort((a, b) =>
-              b['created_at'].toString().compareTo(a['created_at'].toString()));
-
-          final recent = results.take(2).map<Map<String, String>>((item) {
-            return {
-              "orderId": item['order_id']?.toString() ?? '',
-              "machinery": item['machinery_type']?.toString() ?? 'Unknown',
-              "workType": item['work_type']?.toString() ?? 'Unknown',
-              "status": item['status']?.toString() ?? '',
-              "date": item['created_at']?.toString().split('T')[0] ?? '',
-              "name": item['ownerDetails']?.isNotEmpty == true
-                  ? item['ownerDetails'][0]['full_name']?.toString() ?? ''
-                  : 'N/A',
-              "phone": item['ownerDetails']?.isNotEmpty == true
-                  ? item['ownerDetails'][0]['phone']?.toString() ?? ''
-                  : 'N/A',
-            };
-          }).toList();
-
-          setState(() {
-            recentOrders = recent;
-            isLoading = false;
-            errorMessage =
-                recent.isEmpty ? "No_recent_orders_found.".tr() : null;
-          });
-        } else {
-          setState(() {
-            isLoading = false;
-            errorMessage = json['message'] ?? "Failed_to_fetch_orders".tr();
-          });
-        }
-      } else {
-        setState(() {
-          isLoading = false;
-          errorMessage = "Server error: ${response.statusCode}".tr();
-        });
-      }
+      final orders = UserSession.isFarmerCategory
+          ? await _fetchRentalRequests()
+          : await _fetchMachineryOrders();
+      orders.sort(_newestFirst);
+      if (!mounted) return;
+      setState(() {
+        recentOrders = orders.take(1).toList();
+        isLoading = false;
+        errorMessage = null;
+      });
     } catch (e) {
+      debugPrint('Recent orders failed: $e');
+      if (!mounted) return;
       setState(() {
         isLoading = false;
-        errorMessage = "Error fetching orders: $e".tr();
+        errorMessage = "Failed_to_fetch_orders";
       });
     }
+  }
+
+  Future<Map<String, dynamic>> _post(String path, Map body) async {
+    final response = await http
+        .post(
+          Uri.parse("${KD.api}/$path"),
+          headers: {"Content-Type": "application/json"},
+          body: jsonEncode(body),
+        )
+        .timeout(const Duration(seconds: 20));
+    final json = jsonDecode(response.body);
+    if (response.statusCode != 200 ||
+        json is! Map ||
+        json['status'] != 'success') {
+      throw Exception('HTTP ${response.statusCode}');
+    }
+    return json.cast<String, dynamic>();
+  }
+
+  Future<List<Map<String, dynamic>>> _fetchRentalRequests() async {
+    final json = await _post("app/get_my_machine_rental_requests",
+        {"userId": UserSession.userId, "status": ""});
+    String text(Object? v) {
+      final t = (v ?? '').toString().trim();
+      return t == 'null' ? '' : t;
+    }
+
+    return ((json['results'] as List?) ?? const [])
+        .whereType<Map>()
+        .map((e) => e.cast<String, dynamic>())
+        .map((item) {
+      final rateType = text(item['rate_type']);
+      final unit = rateType.toLowerCase().replaceFirst('per', '').trim();
+      final qtyNum = double.tryParse(text(item['work_in_quantity']));
+      final qty = qtyNum == null
+          ? text(item['work_in_quantity'])
+          : (qtyNum == qtyNum.roundToDouble()
+              ? qtyNum.round().toString()
+              : qtyNum.toString());
+      final createdAt = text(item['created_at']);
+      return <String, dynamic>{
+        "orderId": text(item['order_code']),
+        "machinery": text(item['machine_name']),
+        "workDate": text(item['work_date']),
+        "workType": text(item['work_type']),
+        "quantity": qty.isEmpty ? '' : (unit.isEmpty ? qty : '$qty $unit'),
+        "status": text(item['status']),
+        "date": createdAt.split('T').first,
+        "booked": createdAt.split('T').first,
+        "description": text(item['description']),
+        "createdAt": createdAt,
+        "name": text(item['operator_name']),
+        "phone": text(item['operator_phone']),
+        "rawMongoId": text(item['_id']),
+        "ownerId": text(item['machine_owner_id']),
+        "operatorId": text(item['operator_id'] ?? item['assigned_operator_id']),
+        "operatorName": text(item['operator_name']),
+        "operatorPhone": text(item['operator_phone']),
+        "rawOrderId": text(item['order_code']),
+        "rawMachineryType": text(item['machine_name']),
+        "rawWorkType": text(item['work_type']),
+        "rate": item['rate_amount'],
+        "rateType": rateType,
+        "estimatedAmount": item['estimated_amount'],
+        "isRentalRequest": true,
+      };
+    }).toList();
+  }
+
+  Future<List<Map<String, dynamic>>> _fetchMachineryOrders() async {
+    final json = await _post("app/get_machinary_orders",
+        {"userId": UserSession.userId, "type": "transactions"});
+    return ((json['results'] as List?) ?? const [])
+        .whereType<Map>()
+        .map((e) => e.cast<String, dynamic>())
+        .map((item) {
+      final owners = item['ownerDetails'];
+      final owner = owners is List && owners.isNotEmpty && owners.first is Map
+          ? owners.first as Map
+          : const {};
+      final createdAt = item['created_at']?.toString() ?? '';
+      return <String, dynamic>{
+        "orderId": item['order_id']?.toString() ?? '',
+        "machinery": item['machinery_type']?.toString() ?? 'Unknown',
+        "workType": item['work_type']?.toString() ?? '',
+        "workDate": item['work_date']?.toString() ?? '',
+        "quantity": item['work_in_quantity']?.toString() ?? '',
+        "status": item['status']?.toString() ?? '',
+        "date": createdAt.split('T').first,
+        "booked": createdAt.split('T').first,
+        "description": item['description']?.toString() ?? '',
+        "createdAt": createdAt,
+        "name": owner['full_name']?.toString() ?? '',
+        "phone": owner['phone']?.toString() ?? '',
+        "rawOrderId": item['order_id']?.toString() ?? '',
+        "rawMachineryType": item['machinery_type']?.toString() ?? '',
+        "rawWorkType": item['work_type']?.toString() ?? '',
+        "rawMongoId": item['_id']?.toString() ?? '',
+      };
+    }).toList();
   }
 
   Future<void> _onRefresh() async {
@@ -330,9 +402,12 @@ class _MachineryRentPageState extends State<MachineryRentPage> {
 
                                                 /// OWNER ONLY IF ACCEPTED
                                                 if (order['status']
+                                                            .toString()
+                                                            .toLowerCase() ==
+                                                        'accepted' &&
+                                                    order['name']
                                                         .toString()
-                                                        .toLowerCase() ==
-                                                    'accepted') ...[
+                                                        .isNotEmpty) ...[
                                                   const SizedBox(height: 10),
                                                   Text(
                                                     "${order['name']}",

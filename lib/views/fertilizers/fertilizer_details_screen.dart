@@ -7,6 +7,7 @@ import 'fertilizer_model.dart';
 import 'cart_service.dart';
 import 'cart_screen.dart';
 import 'address_screen.dart';
+import 'delivery_pincode.dart';
 import 'fertilizer_ui.dart';
 import 'my_fertilizer_orders_screen.dart';
 import '../../src/shared/presentation/widgets/app_message_dialog.dart';
@@ -191,8 +192,11 @@ class _FertilizerDetailsScreenState extends State<FertilizerDetailsScreen> {
 
   // Add to existing cart
   Future<void> _addToCart() async {
+    if (!await DeliveryPincode.ensure(context) || !mounted) return;
     final item = CartItem(
       productId: widget.fertilizer.productId,
+      storeId: widget.fertilizer.storeId,
+      unitPrice: widget.fertilizer.discountedPrice,
       quantity: _quantity,
       totalValue: widget.fertilizer.discountedPrice * _quantity,
     );
@@ -212,8 +216,11 @@ class _FertilizerDetailsScreenState extends State<FertilizerDetailsScreen> {
 
   // Buy Now → Creates temporary cart (safe for user)
   Future<void> _buyNow() async {
+    if (!await DeliveryPincode.ensure(context) || !mounted) return;
     final item = CartItem(
       productId: widget.fertilizer.productId,
+      storeId: widget.fertilizer.storeId,
+      unitPrice: widget.fertilizer.discountedPrice,
       quantity: _quantity,
       totalValue: widget.fertilizer.discountedPrice * _quantity,
     );

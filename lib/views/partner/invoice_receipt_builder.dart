@@ -4,6 +4,7 @@ import 'package:esc_pos_utils_plus/esc_pos_utils_plus.dart' as epu;
 import 'package:image/image.dart' as img;
 import 'package:intl/intl.dart';
 
+import '../services/user_session.dart';
 import 'sales_entry_model.dart';
 
 /// Thermal paper widths the receipt can be laid out for. [dotWidth] is the
@@ -41,9 +42,16 @@ enum ReceiptPaperSize {
 /// no invented tax figure. There's likewise no store UPI ID anywhere in
 /// the app, so no payment QR code is included.
 class InvoiceReceiptBuilder {
-  static const String storeName = 'KisanDesk';
-  static const String storeTagline = 'Agro & Farmer Services';
-  static const String _supportLine = 'Customer Support: 9665134112';
+  /// Header and support details come from the logged-in partner's store
+  /// (the `verify_otp` login response). Falls back to "KisanDesk" only if
+  /// the store has no name, so the header is never blank; a missing
+  /// address or phone just leaves that line out.
+  static String get storeName => UserSession.storeName ?? 'KisanDesk';
+  static String? get storeAddress => UserSession.storeAddress;
+  static String? get _supportLine {
+    final phone = UserSession.storePhone;
+    return phone == null ? null : 'Customer Support: $phone';
+  }
   static const String _returnNote =
       'Note: Receipt is mandatory for return/exchange. Any product '
       'purchased can be returned/exchanged within 10 days of purchase.';
@@ -128,16 +136,19 @@ class InvoiceReceiptBuilder {
   /// has no ₹ glyph, and the wider fallback glyph pushes the rest of the
   /// line past the paper's right edge.
   ///
-  /// [withHeader] false leaves out the store name/tagline lines, for when
-  /// the caller draws its own header (logo + name) above the text.
+  /// [withHeader] false leaves out the store name/address lines, for when
+  /// the caller draws its own header above the text.
   static String buildPreviewText(SalesEntry entry,
       {ReceiptPaperSize paperSize = ReceiptPaperSize.mm80,
       bool withHeader = true}) {
     final w = paperSize.lineWidth;
     final buffer = StringBuffer();
     if (withHeader) {
-      buffer.writeln(_center(storeName, w));
-      buffer.writeln(_center(storeTagline, w));
+      _wrap(storeName, w).map((l) => _center(l, w)).forEach(buffer.writeln);
+      final address = storeAddress;
+      if (address != null) {
+        _wrap(address, w).map((l) => _center(l, w)).forEach(buffer.writeln);
+      }
     }
     buffer.writeln(_divider(w));
 
@@ -181,7 +192,10 @@ class InvoiceReceiptBuilder {
       _wrap('Payment: ${entry.paymentMode}', w).forEach(buffer.writeln);
       buffer.writeln();
     }
-    buffer.writeln(_center(_supportLine, w));
+    final support = _supportLine;
+    if (support != null) {
+      _wrap(support, w).map((l) => _center(l, w)).forEach(buffer.writeln);
+    }
     buffer.writeln(_divider(w));
     buffer.write(_wrap(_returnNote, w).join('\n'));
     return buffer.toString();

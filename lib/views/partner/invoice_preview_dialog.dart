@@ -59,44 +59,32 @@ class _InvoicePreviewDialogState extends State<InvoicePreviewDialog> {
     return base.copyWith(fontSize: 10 * available / painter.width);
   }
 
-  /// Logo at the top left with the store name and tagline beside it.
-  /// `receipt_logo.png` is a small pre-thresholded black/white copy of the
-  /// app logo's emblem — the full-colour logo would print as one solid
-  /// black shape on thermal paper.
+  /// Store name as the title with its address below, both centered and
+  /// taken from the logged-in partner's store. No logo.
   Widget _buildReceiptHeader() {
     final bodySize = _receiptTextStyle().fontSize!;
+    final address = InvoiceReceiptBuilder.storeAddress;
     return Padding(
       padding: const EdgeInsets.only(bottom: 6),
-      child: Row(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Image.asset(
-            'assets/receipt_logo.png',
-            // Drawn at its native size so every pixel maps to one dot.
-            width: 112,
-            height: 112,
-            filterQuality: FilterQuality.none,
-          ),
-          const SizedBox(width: 14),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  InvoiceReceiptBuilder.storeName,
-                  style: TextStyle(
-                    fontSize: bodySize * 2.2,
-                    fontWeight: FontWeight.w900,
-                    color: Colors.black,
-                    height: 1.1,
-                  ),
-                ),
-                Text(
-                  InvoiceReceiptBuilder.storeTagline,
-                  style: _receiptTextStyle(),
-                ),
-              ],
+          Text(
+            InvoiceReceiptBuilder.storeName,
+            textAlign: TextAlign.center,
+            style: TextStyle(
+              fontSize: bodySize * 2.2,
+              fontWeight: FontWeight.w900,
+              color: Colors.black,
+              height: 1.1,
             ),
           ),
+          if (address != null)
+            Text(
+              address,
+              textAlign: TextAlign.center,
+              style: _receiptTextStyle(),
+            ),
         ],
       ),
     );

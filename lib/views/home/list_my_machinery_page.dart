@@ -40,10 +40,179 @@ class _ListMyMachineryPageState extends State<ListMyMachineryPage> {
   return regExp.hasMatch(value);
 }
 
+  // ---------------------------------------------------------------------
+  // External machine owners list machines through
+  // `machine_inventory/create_machine_inventory_item` (machine, work types,
+  // pincodes, rate, availability, operator) instead of the vehicle-number +
+  // photo `add_my_machine` flow everyone else uses.
+  // ---------------------------------------------------------------------
+  bool get _isOwner => UserSession.isExternalMachineOwner;
+
+  static const _kRateTypes = ['Per Hour', 'Per Acre', 'Per Day'];
+  static const _kAvailability = ['Available', 'Unavailable'];
+
+  /// `{id, name}` pairs; the owner themself is always first as "Myself".
+  List<Map<String, String>> operators = [];
+  String? selectedOperatorId;
+  final List<String> pincodes = [];
+  final TextEditingController pincodeCtrl = TextEditingController();
+  final TextEditingController rateCtrl = TextEditingController();
+  String rateType = _kRateTypes.first;
+  String availability = _kAvailability.first;
+  bool pincodeError = false;
+  bool rateError = false;
+  bool operatorError = false;
+
   @override
   void initState() {
     super.initState();
-    _fetchMachineryData();
+    if (_isOwner) {
+      // Pre-fill the owner's own pincode when the login response has one.
+      final ownPincode = UserSession.user?['pincode']?.toString().trim() ?? '';
+      if (RegExp(r'^\d{6}$').hasMatch(ownPincode)) pincodes.add(ownPincode);
+    }
+    _loadInitialData();
+  }
+
+  /// Master data and (for owners) the operator list load together, and the
+  /// form shows once both are back.
+  Future<void> _loadInitialData() async {
+    await Future.wait([
+      _fetchMachineryData(),
+      if (_isOwner) _fetchOperators(),
+    ]);
+    if (mounted) setState(() => isLoading = false);
+  }
+
+  Future<void> _fetchOperators() async {
+    final ownerId = UserSession.userId ?? '';
+    final list = <Map<String, String>>[
+      {'id': ownerId, 'name': 'Myself'.tr()},
+    ];
+    try {
+      final res = await http.post(
+        Uri.parse("${KD.api}/machine_owner/get_machine_owner_operators"),
+        headers: KD.headers,
+        body: jsonEncode({"userId": ownerId}),
+      );
+      final data = jsonDecode(res.body);
+      if (res.statusCode == 200 && data["status"] == "success") {
+        for (final op in (data["results"] as List? ?? const [])) {
+          if (op is! Map) continue;
+          final id = (op["_id"] ?? '').toString();
+          if (id.isEmpty || id == ownerId) continue;
+          final name = [op["first_name"], op["last_name"]]
+              .map((v) => (v ?? '').toString().trim())
+              .where((v) => v.isNotEmpty)
+              .join(' ');
+          list.add({'id': id, 'name': name.isEmpty ? id : name});
+        }
+      }
+    } catch (_) {
+      // Operators failing to load still leaves "Myself" selectable.
+    }
+    operators = list;
+    selectedOperatorId = ownerId;
+  }
+
+  void _addPincode() {
+    final value = pincodeCtrl.text.trim();
+    if (!RegExp(r'^\d{6}$').hasMatch(value)) {
+      setState(() => pincodeError = true);
+      return;
+    }
+    setState(() {
+      if (!pincodes.contains(value)) pincodes.add(value);
+      pincodeCtrl.clear();
+      pincodeError = false;
+    });
+  }
+
+  Future<void> _submitInventoryItem() async {
+    // A typed but not-yet-added pincode counts too, so it isn't lost.
+    final pending = pincodeCtrl.text.trim();
+    if (RegExp(r'^\d{6}$').hasMatch(pending) && !pincodes.contains(pending)) {
+      pincodes.add(pending);
+      pincodeCtrl.clear();
+    }
+    final rate = num.tryParse(rateCtrl.text.trim());
+
+    setState(() {
+      machineError = selectedMachine == null;
+      workTypeError = selectedWorkTypes.isEmpty;
+      pincodeError = pincodes.isEmpty;
+      rateError = rate == null || rate <= 0;
+      operatorError = (selectedOperatorId ?? '').isEmpty;
+    });
+    if (machineError ||
+        workTypeError ||
+        pincodeError ||
+        rateError ||
+        operatorError) {
+      return;
+    }
+
+    setState(() => isSubmitting = true);
+    try {
+      final payload = {
+        "userId": UserSession.userId ?? "",
+        "machineName": (selectedMachine!["name_in_english"] ??
+                selectedMachine!["name"] ??
+                "")
+            .toString(),
+        "machineType": selectedWorkTypes
+            .map((w) => (w["type_in_english"] ?? w["type"] ?? "").toString())
+            .where((t) => t.isNotEmpty)
+            .toList(),
+        "pincodes": pincodes,
+        "rateAmount": rate,
+        "rateType": rateType,
+        "availabilityStatus": availability,
+        "operatorId": selectedOperatorId,
+      };
+
+      final res = await http.post(
+        Uri.parse("${KD.api}/machine_inventory/create_machine_inventory_item"),
+        headers: KD.headers,
+        body: jsonEncode(payload),
+      );
+
+      Map<String, dynamic>? data;
+      try {
+        final decoded = jsonDecode(res.body);
+        if (decoded is Map<String, dynamic>) data = decoded;
+      } catch (_) {
+        // Non-JSON body: handled as a failure below.
+      }
+      if (!mounted) return;
+
+      if ((res.statusCode == 200 || res.statusCode == 201) &&
+          data?["status"] == "success") {
+        await showAppMessageDialog(
+          context,
+          title: "Success".tr(),
+          message: "Machinery_added_successfully".tr(),
+        );
+        if (!mounted) return;
+        Navigator.pop(context);
+      } else {
+        await showAppMessageDialog(
+          context,
+          message: data?["message"]?.toString() ??
+              "Failed to add machinery. Please try again.".tr(),
+          isError: true,
+        );
+      }
+    } catch (_) {
+      if (!mounted) return;
+      await showAppMessageDialog(
+        context,
+        message: "Please_check_your_internet_connection".tr(),
+        isError: true,
+      );
+    } finally {
+      if (mounted) setState(() => isSubmitting = false);
+    }
   }
 
   Future<void> _fetchMachineryData() async {
@@ -63,9 +232,6 @@ class _ListMyMachineryPageState extends State<ListMyMachineryPage> {
         }
       }
     } catch (e) {
-    }
-    if (mounted) {
-      setState(() => isLoading = false);
     }
   }
 
@@ -248,6 +414,7 @@ class _ListMyMachineryPageState extends State<ListMyMachineryPage> {
   }
 
   Future<void> _submit() async {
+    if (_isOwner) return _submitInventoryItem();
     setState(() {
       machineError = selectedMachine == null;
       workTypeError = selectedWorkTypes.isEmpty;
@@ -450,6 +617,7 @@ class _ListMyMachineryPageState extends State<ListMyMachineryPage> {
 
                         const SizedBox(height: 24),
 
+                        if (_isOwner) ..._buildOwnerFields() else ...[
                         TextFormField(
                           controller: vehicleCtrl,
                           maxLength: 10,
@@ -506,6 +674,7 @@ class _ListMyMachineryPageState extends State<ListMyMachineryPage> {
                         ),
 
                         if (imageError) _error("Please_upload_the_image"),
+                        ],
 
                         const SizedBox(height: 32),
 
@@ -541,6 +710,152 @@ class _ListMyMachineryPageState extends State<ListMyMachineryPage> {
             ),
     );
   }
+
+  /// Pincodes, rate, availability and operator — the machine-owner fields
+  /// that replace vehicle number + photo.
+  List<Widget> _buildOwnerFields() {
+    const brand = Color.fromARGB(255, 29, 108, 92);
+    return [
+      // Pincodes served: type one, tap +, repeat. Shown as removable chips.
+      TextField(
+        controller: pincodeCtrl,
+        keyboardType: TextInputType.number,
+        maxLength: 6,
+        inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+        onChanged: (_) {
+          if (pincodeError) setState(() => pincodeError = false);
+        },
+        onSubmitted: (_) => _addPincode(),
+        decoration: _ownerDecoration("MO_Pincodes", pincodeError).copyWith(
+          hintText: "MO_Enter_pincode".tr(),
+          counterText: "",
+          suffixIcon: IconButton(
+            icon: const Icon(Icons.add_circle, color: brand),
+            onPressed: _addPincode,
+          ),
+        ),
+      ),
+      if (pincodes.isNotEmpty) ...[
+        const SizedBox(height: 8),
+        Wrap(
+          spacing: 8,
+          runSpacing: 4,
+          children: pincodes
+              .map((p) => Chip(
+                    label: Text(p),
+                    onDeleted: () => setState(() => pincodes.remove(p)),
+                  ))
+              .toList(),
+        ),
+      ],
+      if (pincodeError) _error("MO_Add_valid_pincode"),
+
+      const SizedBox(height: 24),
+
+      Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Expanded(
+            child: TextField(
+              controller: rateCtrl,
+              keyboardType:
+                  const TextInputType.numberWithOptions(decimal: true),
+              inputFormatters: [
+                FilteringTextInputFormatter.allow(RegExp(r'^\d*\.?\d{0,2}')),
+              ],
+              onChanged: (_) {
+                if (rateError) setState(() => rateError = false);
+              },
+              decoration: _ownerDecoration("MO_Rate_Amount", rateError)
+                  .copyWith(prefixText: "₹ "),
+            ),
+          ),
+          const SizedBox(width: 12),
+          Expanded(
+            child: DropdownButtonFormField<String>(
+              value: rateType,
+              isExpanded: true,
+              decoration: _ownerDecoration("MO_Rate_Type", false),
+              items: _kRateTypes
+                  .map((t) => DropdownMenuItem(
+                        value: t,
+                        child: Text(_rateTypeLabel(t)),
+                      ))
+                  .toList(),
+              onChanged: (v) => setState(() => rateType = v ?? rateType),
+            ),
+          ),
+        ],
+      ),
+      if (rateError) _error("MO_Enter_valid_rate"),
+
+      const SizedBox(height: 24),
+
+      Text("MO_Availability".tr(),
+          style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600)),
+      const SizedBox(height: 8),
+      Wrap(
+        spacing: 8,
+        children: _kAvailability
+            .map((a) => ChoiceChip(
+                  label: Text(a == 'Available'
+                      ? "MO_Available".tr()
+                      : "MO_Unavailable".tr()),
+                  selected: availability == a,
+                  selectedColor: brand.withOpacity(0.15),
+                  onSelected: (_) => setState(() => availability = a),
+                ))
+            .toList(),
+      ),
+
+      const SizedBox(height: 24),
+
+      DropdownButtonFormField<String>(
+        value: selectedOperatorId,
+        isExpanded: true,
+        decoration: _ownerDecoration("MO_Operator", operatorError),
+        items: operators
+            .map((o) => DropdownMenuItem(
+                  value: o['id'],
+                  child: Text(o['name'] ?? ''),
+                ))
+            .toList(),
+        onChanged: (v) => setState(() {
+          selectedOperatorId = v;
+          operatorError = false;
+        }),
+      ),
+      if (operatorError) _error("MO_Select_operator"),
+    ];
+  }
+
+  String _rateTypeLabel(String type) {
+    switch (type) {
+      case 'Per Acre':
+        return "MO_Per_Acre".tr();
+      case 'Per Day':
+        return "MO_Per_Day".tr();
+      default:
+        return "MO_Per_Hour".tr();
+    }
+  }
+
+  InputDecoration _ownerDecoration(String labelKey, bool error) =>
+      InputDecoration(
+        labelText: labelKey.tr(),
+        enabledBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(12),
+          borderSide:
+              BorderSide(color: error ? Colors.red : Colors.grey, width: 2),
+        ),
+        focusedBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(12),
+          borderSide: BorderSide(
+            color: error ? Colors.red : const Color.fromARGB(255, 29, 108, 92),
+            width: 2.5,
+          ),
+        ),
+      );
 
   Widget _error(String key) => Padding(
         padding: const EdgeInsets.only(top: 6),
@@ -593,6 +908,8 @@ class _ListMyMachineryPageState extends State<ListMyMachineryPage> {
   @override
   void dispose() {
     vehicleCtrl.dispose();
+    pincodeCtrl.dispose();
+    rateCtrl.dispose();
     super.dispose();
   }
 }

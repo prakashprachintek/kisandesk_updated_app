@@ -33,13 +33,16 @@ class _CartScreenState extends State<CartScreen> {
     });
   }
 
-  Future<void> _updateQuantity(String productId, int newQuantity) async {
+  Future<void> _updateQuantity(CartItem item, int newQuantity) async {
     if (newQuantity < 1) return;
 
     final fertilizers = (await _fertilizerFuture).results;
     final fertilizer = fertilizers.firstWhere(
-      (f) => f.productId == productId,
-      orElse: () => Fertilizer.notFound(productId),
+      (f) => f.cartKey == item.key,
+      orElse: () => fertilizers.firstWhere(
+        (f) => f.productId == item.productId,
+        orElse: () => Fertilizer.notFound(item.productId),
+      ),
     );
 
     if (newQuantity > fertilizer.availableQuantity) {
@@ -53,12 +56,12 @@ class _CartScreenState extends State<CartScreen> {
       return;
     }
 
-    await CartService().updateQuantity(productId, newQuantity);
+    await CartService().updateQuantity(item.key, newQuantity);
     _refreshCart();
   }
 
-  Future<void> _removeItem(String productId) async {
-    await CartService().removeFromCart(productId);
+  Future<void> _removeItem(CartItem item) async {
+    await CartService().removeFromCart(item.key);
     _refreshCart();
     if (!mounted) return;
     ScaffoldMessenger.of(context).showSnackBar(
@@ -109,7 +112,10 @@ class _CartScreenState extends State<CartScreen> {
             );
           }
 
-          final fertilizerMap = {for (var f in fertilizers.results) f.productId: f};
+          final fertilizerMap = {
+            for (var f in fertilizers.results) f.productId: f,
+            for (var f in fertilizers.results) f.cartKey: f,
+          };
 
           return Column(
             children: [
@@ -119,7 +125,8 @@ class _CartScreenState extends State<CartScreen> {
                   itemCount: cart.items.length,
                   itemBuilder: (context, index) {
                     final item = cart.items[index];
-                    final fertilizer = fertilizerMap[item.productId] ??
+                    final fertilizer = fertilizerMap[item.key] ??
+                        fertilizerMap[item.productId] ??
                         Fertilizer.notFound(item.productId);
 
                     final unitPrice = fertilizer.discountedPrice;
@@ -174,7 +181,7 @@ class _CartScreenState extends State<CartScreen> {
                                     children: [
                                       IconButton(
                                         icon: const Icon(Icons.remove_circle_outline, size: 28),
-                                        onPressed: item.quantity > 1 ? () => _updateQuantity(item.productId, item.quantity - 1) : null,
+                                        onPressed: item.quantity > 1 ? () => _updateQuantity(item, item.quantity - 1) : null,
                                         color: item.quantity > 1 ? Colors.red.shade600 : Colors.grey,
                                       ),
                                       Container(
@@ -187,12 +194,12 @@ class _CartScreenState extends State<CartScreen> {
                                       ),
                                       IconButton(
                                         icon: Icon(Icons.add_circle_outline, size: 28, color: canIncrease ? Colors.green : Colors.grey),
-                                        onPressed: canIncrease ? () => _updateQuantity(item.productId, item.quantity + 1) : null,
+                                        onPressed: canIncrease ? () => _updateQuantity(item, item.quantity + 1) : null,
                                       ),
                                       const Spacer(),
                                       IconButton(
                                         icon: const Icon(Icons.delete_outline, color: Colors.red, size: 28),
-                                        onPressed: () => _removeItem(item.productId),
+                                        onPressed: () => _removeItem(item),
                                       ),
                                     ],
                                   ),

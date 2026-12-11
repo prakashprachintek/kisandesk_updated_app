@@ -65,24 +65,42 @@ class _NotificationPageState extends State<NotificationPage> {
   Future<void> _action(String status) async {
     setState(() => loading = true);
 
-    final res = await http.post(
-      Uri.parse('${KD.api}/app/machinery_request_action_play'),
-      headers: {'Content-Type': 'application/json'},
-      body: jsonEncode({
-        'requestId': widget.notificationData.reqId,
-        'acceptedBy': UserSession.userId,
-        'status': status,
-      }),
-    );
+    String? error;
+    try {
+      final res = await http
+          .post(
+            Uri.parse('${KD.api}/machine_request_order/respond_to_request'),
+            headers: {'Content-Type': 'application/json'},
+            body: jsonEncode({
+              'userId': UserSession.userId,
+              'requestId': widget.notificationData.reqId,
+              // API expects "Accepted" / "Rejected".
+              'response': status == 'accepted' ? 'Accepted' : 'Rejected',
+            }),
+          )
+          .timeout(const Duration(seconds: 20));
 
-    final data = jsonDecode(res.body);
+      Map<String, dynamic>? data;
+      try {
+        data = (jsonDecode(res.body) as Map).cast<String, dynamic>();
+      } catch (_) {}
 
-    if (data['status'] == 'success') {
-      RingtoneService.stop();
-      setState(() => backendStatus = status);
+      if (data?['status'] == 'success') {
+        RingtoneService.stop();
+        if (mounted) setState(() => backendStatus = status);
+      } else {
+        error = data?['message']?.toString() ?? tr('Something_went_wrong');
+      }
+    } catch (_) {
+      error = tr('Please_check_your_internet_connection');
     }
 
+    if (!mounted) return;
     setState(() => loading = false);
+    if (error != null) {
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text(error)));
+    }
   }
 
   Color _statusColor(String status) {

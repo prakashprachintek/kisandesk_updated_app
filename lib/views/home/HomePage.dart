@@ -3,7 +3,6 @@ import 'package:firebase_analytics/firebase_analytics.dart';
 import 'package:firebase_database/firebase_database.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter_svg/flutter_svg.dart';
 import 'package:flutter/services.dart';
 import 'package:mainproject1/src/shared/presentation/widgets/app_message_dialog.dart';
 import 'package:mainproject1/src/shared/presentation/widgets/blank_avatar.dart';
@@ -18,9 +17,12 @@ import 'package:geocoding/geocoding.dart' as geocod;
 import 'package:mainproject1/src/core/constant/api_constants.dart';
 import 'package:mainproject1/src/shared/presentation/widgets/flutter_inappwebview.dart';
 import 'package:mainproject1/views/home/app_settings.dart';
-import 'package:mainproject1/views/home/list_my_machinery_page.dart';
-import '../marketing/showroom_machines_page.dart';
 import '../home/listmymachines.dart';
+import '../machinery/machine_owner_operators_page.dart';
+import '../machinery/machine_owner_stats_page.dart';
+import '../machinery/machine_request_orders_page.dart';
+import '../machinery/machine_credit_page.dart';
+import '../machinery/orderTransactionTab.dart';
 import '../partner/fpo_inventory_dashboard.dart';
 import '../partner/fpo_sales_dashboard.dart';
 import '../partner/fpo_credit_dashboard.dart';
@@ -28,23 +30,17 @@ import '../partner/dealer_products_pages.dart';
 import '../partner/partner_ledger_page.dart';
 import '../partner/partner_main_dashboard_page.dart';
 import '../partner/partner_orders_page.dart';
+import '../partner/store_users_page.dart';
+import '../partner/store_expenditure_page.dart';
 import '../fertilizers/fertilizer_delivery_requests_screen.dart';
-import 'package:mainproject1/views/home/upload_test_page.dart';
-import 'package:mainproject1/views/home/user_test_page.dart';
-import 'package:mainproject1/views/laborers/Labour_Booking.dart';
-import 'package:mainproject1/views/marketplace/Postdetailspage.dart';
 import 'package:mainproject1/views/notification%20module/allNotification.dart';
-import 'package:mainproject1/views/services/image_caching.dart';
 import '../fertilizers/fertilizer_list_screen.dart';
+import '../schemes/govt_schemes_page.dart';
 import '../reels/reels_page.dart';
 import '../reels/reels_listing_page.dart';
-import '../other/AddMeAsLabour_page.dart';
 import '../other/add_page.dart';
-import '../other/coming.dart';
 import 'package:mainproject1/views/marketplace/Market_page.dart';
 // Adjust these imports for your actual file structure
-import '../other/privacyPolicyPage.dart';
-import '../other/termsNconditionsPage.dart';
 
 import 'package:http/http.dart' as http;
 import '../other/welcome.dart';
@@ -54,6 +50,7 @@ import '../mandi/mandiRates.dart';
 import '../services/api_config.dart';
 import '../services/support_page.dart';
 import '../services/user_session.dart';
+import '../services/role_menu_service.dart';
 
 import 'package:image_picker/image_picker.dart';
 import 'dart:io';
@@ -68,110 +65,108 @@ import '../notification module/push_notification_service.dart';
 /// to the legacy index-based _handleCategoryTap (the farmer tile set);
 /// the Partner-category tile sets (Dealer/Retailer/Delivery/Machine
 /// partner) each supply their own so tapping doesn't depend on position.
+/// Muted accent colours for the home tiles — one per tile, so tiles are
+/// easy to tell apart without the screen looking busy.
+class _TileColors {
+  static const brand = Color(0xFF1D6C5C);
+  static const blue = Color(0xFF2563EB);
+  static const indigo = Color(0xFF4F46E5);
+  static const amber = Color(0xFFB45309);
+  static const green = Color(0xFF15803D);
+  static const purple = Color(0xFF7C3AED);
+  static const rose = Color(0xFFBE123C);
+  static const cyan = Color(0xFF0E7490);
+}
+
+/// One tile in the home grid: a Material icon, its accent colour, and a
+/// label. [onTap] is optional: when null, _buildCategoriesGrid falls back
+/// to the legacy index-based _handleCategoryTap (the farmer tile set);
+/// the Partner-category tile sets (Dealer/Retailer/Delivery/Machine
+/// partner) each supply their own so tapping doesn't depend on position.
 class _CategoryDef {
-  final String? imagePath;
-  final String? networkImageUrl;
-  final IconData? icon;
+  final IconData icon;
+  final Color color;
   final String label;
   final VoidCallback? onTap;
 
+  /// Optional artwork (assets/dashboard/tile_*.png) shown instead of the
+  /// tinted icon badge.
+  final String? image;
+
+  /// Full-bleed photo used by the original tile design, which is still
+  /// shown to user_category "Farmer" accounts (see _PhotoCategoryCard).
+  final String? photo;
+
   const _CategoryDef({
-    this.imagePath,
-    this.networkImageUrl,
-    this.icon,
+    required this.icon,
     required this.label,
+    this.color = _TileColors.brand,
     this.onTap,
-  }) : assert(imagePath != null || networkImageUrl != null || icon != null);
+    this.image,
+    this.photo,
+  });
 }
 
-class _CategoryCard extends StatelessWidget {
-  final String? imageUrl;
-  final String? networkImageUrl;
-  final IconData? iconData;
+/// The original home tile: a photo on top of a white-to-green gradient card
+/// with a centred bold label. Used only for user_category "Farmer".
+class _PhotoCategoryCard extends StatelessWidget {
+  final String image;
   final String label;
   final VoidCallback onTap;
 
-  const _CategoryCard({
+  const _PhotoCategoryCard({
     Key? key,
-    this.imageUrl,
-    this.networkImageUrl,
-    this.iconData,
+    required this.image,
     required this.label,
     required this.onTap,
-  })  : assert(imageUrl != null || networkImageUrl != null || iconData != null),
-        super(key: key);
+  }) : super(key: key);
 
   @override
   Widget build(BuildContext context) {
     return GestureDetector(
       onTap: onTap,
       child: Container(
-        margin: EdgeInsets.symmetric(horizontal: 8), // reduces width a bit
+        margin: const EdgeInsets.symmetric(horizontal: 8),
         decoration: BoxDecoration(
-          gradient: LinearGradient(colors: [Colors.white, Color(0xFFC8E6C9)]),
-          borderRadius: BorderRadius.circular(15), // Card still 15
+          gradient:
+              const LinearGradient(colors: [Colors.white, Color(0xFFC8E6C9)]),
+          borderRadius: BorderRadius.circular(15),
           boxShadow: [
             BoxShadow(
               color: Colors.black.withOpacity(0.2),
               spreadRadius: 1,
               blurRadius: 5,
-              offset: Offset(3, 3),
+              offset: const Offset(3, 3),
             ),
           ],
         ),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            // top image
             Expanded(
               flex: 5,
               child: Padding(
                 padding: const EdgeInsets.all(4.0),
                 child: ClipRRect(
-                  borderRadius: BorderRadius.circular(
-                      10), // <-- CHANGED: Was 15. Now 8 = less round edge like your screenshot
-                  child: imageUrl != null
-                      ? imageUrl!.endsWith('.svg')
-                          ? SvgPicture.asset(
-                              imageUrl!,
-                              fit: BoxFit.cover,
-                              width: double.infinity,
-                              height: 110,
-                            )
-                          : Image.asset(
-                              imageUrl!,
-                              fit: BoxFit.cover,
-                              width: double.infinity,
-                              height: 110,
-                            )
-                      : networkImageUrl != null
-                          ? CachedImageWidget(
-                              imageUrl: networkImageUrl!,
-                              width: double.infinity,
-                              height: 110,
-                              fit: BoxFit.cover,
-                            )
-                          : Container(
-                              width: double.infinity,
-                              height: 110,
-                              color: const Color(0xFFC8E6C9),
-                              child: Icon(iconData,
-                                  size: 52, color: const Color(0xFF1B5E20)),
-                            ),
+                  borderRadius: BorderRadius.circular(10),
+                  child: Image.asset(
+                    image,
+                    fit: BoxFit.cover,
+                    width: double.infinity,
+                  ),
                 ),
               ),
             ),
-            // label - CENTERED
             Expanded(
               flex: 2,
               child: Container(
                 padding: const EdgeInsets.symmetric(vertical: 6, horizontal: 4),
-                alignment: Alignment.center, // <-- KEPT CENTER
+                alignment: Alignment.center,
                 child: FittedBox(
                   fit: BoxFit.scaleDown,
                   child: Text(
                     label,
-                    style: TextStyle(
+                    style: const TextStyle(
                       color: Colors.black,
                       fontSize: 15,
                       fontWeight: FontWeight.bold,
@@ -189,6 +184,181 @@ class _CategoryCard extends StatelessWidget {
   }
 }
 
+/// Partner home tile: a colourful gradient card with a frosted icon badge,
+/// a faint watermark of the icon and the label in white.
+/// Wallet balance in the drawer (next to Profile). Hidden until the wallet
+/// feature launches — set to true to show it again.
+const bool kShowWalletBalance = false;
+
+class _CategoryCard extends StatelessWidget {
+  final IconData icon;
+  final Color color;
+  final String label;
+  final VoidCallback onTap;
+  final String? image;
+
+  const _CategoryCard({
+    Key? key,
+    required this.icon,
+    required this.color,
+    required this.label,
+    required this.onTap,
+    this.image,
+  }) : super(key: key);
+
+  /// Two-stop gradient for each accent colour: a lighter top-left and a
+  /// deeper bottom-right, so tiles look rich but stay readable.
+  static List<Color> _gradientFor(Color c) {
+    switch (c.value) {
+      case 0xFF1D6C5C: // brand
+        return const [Color(0xFF2BA58A), Color(0xFF15584A)];
+      case 0xFF2563EB: // blue
+        return const [Color(0xFF4F8DFD), Color(0xFF1D4ED8)];
+      case 0xFF4F46E5: // indigo
+        return const [Color(0xFF7C74F7), Color(0xFF3F37C9)];
+      case 0xFFB45309: // amber
+        return const [Color(0xFFF6A93B), Color(0xFFD9730D)];
+      case 0xFF15803D: // green
+        return const [Color(0xFF34C46F), Color(0xFF13843E)];
+      case 0xFF7C3AED: // purple
+        return const [Color(0xFFA472F7), Color(0xFF6D28D9)];
+      case 0xFFBE123C: // rose
+        return const [Color(0xFFF2617E), Color(0xFFC0264A)];
+      case 0xFF0E7490: // cyan
+        return const [Color(0xFF22B8D4), Color(0xFF0B7390)];
+    }
+    return [Color.lerp(c, Colors.white, 0.25)!, c];
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final radius = BorderRadius.circular(18);
+    final colors = _gradientFor(color);
+    // Gradient + shadow on a plain DecoratedBox, with a transparency-type
+    // Material just for the ripple, so nothing paints a square behind the
+    // rounded corners.
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        borderRadius: radius,
+        gradient: LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: colors,
+        ),
+        boxShadow: [
+          BoxShadow(
+            color: colors.last.withValues(alpha: 0.35),
+            blurRadius: 12,
+            offset: const Offset(0, 6),
+          ),
+        ],
+      ),
+      child: Material(
+        type: MaterialType.transparency,
+        child: InkWell(
+          onTap: onTap,
+          borderRadius: radius,
+          child: ClipRRect(
+            borderRadius: radius,
+            child: Stack(
+              children: [
+                // Soft decorative circles.
+                Positioned(
+                  top: -28,
+                  right: -22,
+                  child: _blob(90, 0.12),
+                ),
+                Positioned(
+                  bottom: -36,
+                  left: -26,
+                  child: _blob(80, 0.08),
+                ),
+                // Large faint watermark of the tile's icon.
+                Positioned(
+                  right: -10,
+                  bottom: -12,
+                  child: Icon(icon,
+                      size: 84, color: Colors.white.withValues(alpha: 0.16)),
+                ),
+                Padding(
+                  padding: const EdgeInsets.all(14),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          // Frosted icon badge.
+                          Container(
+                            width: 46,
+                            height: 46,
+                            decoration: BoxDecoration(
+                              color: Colors.white.withValues(alpha: 0.22),
+                              borderRadius: BorderRadius.circular(14),
+                              border: Border.all(
+                                  color: Colors.white.withValues(alpha: 0.35)),
+                            ),
+                            child: Icon(icon, color: Colors.white, size: 25),
+                          ),
+                          const Spacer(),
+                          Container(
+                            width: 26,
+                            height: 26,
+                            decoration: BoxDecoration(
+                              color: Colors.white.withValues(alpha: 0.20),
+                              shape: BoxShape.circle,
+                            ),
+                            child: const Icon(Icons.arrow_forward_rounded,
+                                size: 15, color: Colors.white),
+                          ),
+                        ],
+                      ),
+                      // Expanded so a taller label (Kannada script or a
+                      // large system font) is clipped with an ellipsis
+                      // instead of overflowing the fixed-height tile.
+                      Expanded(
+                        child: Align(
+                          alignment: Alignment.bottomLeft,
+                          child: Text(
+                            label,
+                            maxLines: 2,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(
+                              color: Colors.white,
+                              fontSize: 15,
+                              fontWeight: FontWeight.w700,
+                              height: 1.25,
+                              shadows: [
+                                Shadow(
+                                    color: Color(0x33000000),
+                                    blurRadius: 4,
+                                    offset: Offset(0, 1)),
+                              ],
+                            ),
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  static Widget _blob(double size, double alpha) => Container(
+        width: size,
+        height: size,
+        decoration: BoxDecoration(
+          shape: BoxShape.circle,
+          color: Colors.white.withValues(alpha: alpha),
+        ),
+      );
+}
+
 /// A small item model for "Deals"/"Recommended"
 class _SimpleItem {
   final String title;
@@ -200,67 +370,6 @@ class _SimpleItem {
     required this.price,
     required this.image,
   });
-}
-
-class MarketPost {
-  final String title;
-  final String price;
-  final String imageUrl;
-  final String location;
-  final String description;
-  final String review;
-  final String FarmerName;
-  final String phone;
-
-  MarketPost({
-    required this.title,
-    required this.price,
-    required this.imageUrl,
-    required this.location,
-    required this.description,
-    required this.review,
-    required this.FarmerName,
-    required this.phone,
-  });
-
-  factory MarketPost.fromJson(Map<String, dynamic> json) {
-    var farmer =
-        (json['farmerDetails'] != null && json['farmerDetails'].isNotEmpty)
-            ? json['farmerDetails'][0]
-            : null;
-
-    String imageUrl =
-        json['post_url'] ?? 'assets/market1.webp'; // Use post_url with fallback
-    return MarketPost(
-      title: json['post_name'] ?? 'No Title',
-      price: (json['price'] ?? '0').toString(),
-      imageUrl: imageUrl,
-      location: json['village'] ?? 'Unknown',
-      description: json['description'] ?? 'No description',
-      review: json['review'] ?? 'N/A',
-      FarmerName: farmer != null ? farmer['full_name'] ?? 'N/A' : 'N/A',
-      phone: farmer != null ? farmer['phone'] ?? 'N/A' : 'N/A',
-    );
-  }
-}
-
-/// A placeholder cart page if you don't have one
-Future<List<MarketPost>> fetchMarketPosts() async {
-  try {
-    final url = '${KD.api}/admin/getAll_market_post';
-
-    final response = await http.post(Uri.parse(url));
-
-    if (response.statusCode == 200) {
-      final Map<String, dynamic> json = jsonDecode(response.body);
-      final List<dynamic> results = json['results'];
-      return results.map((item) => MarketPost.fromJson(item)).toList();
-    } else {
-      throw Exception('Failed_to_load_market_posts');
-    }
-  } catch (e) {
-    throw e;
-  }
 }
 
 class CartPage extends StatelessWidget {
@@ -304,7 +413,6 @@ class _HomePageState extends State<HomePage> {
   bool _isChangingLocale = false;
 
   int _selectedIndex = 0;
-  Future<List<MarketPost>>? marketPostsFuture;
 
   // Indexes (into ReelsController.clips) for the reel banner carousel —
   // computed once the first time clips are available, so the banner
@@ -470,8 +578,10 @@ class _HomePageState extends State<HomePage> {
     _fetchProfilePic();
     _fetchWalletBalance();
     _fetchUnreadNotificationCount();
-
-    marketPostsFuture = fetchMarketPosts();
+    // Pick up menu changes made on the web since the last login.
+    RoleMenuService.refresh().then((changed) {
+      if (changed && mounted) setState(() {});
+    });
 
     WidgetsBinding.instance.addPostFrameCallback((_) {
       showToastOverlay(
@@ -489,7 +599,14 @@ class _HomePageState extends State<HomePage> {
       // clear it so it doesn't show again
       PushNotificationService.pendingNotificationData = null;
 
-      PushNotificationService.showRequestPopup(context, data);
+      // An order update (e.g. "accepted") opens the farmer's bookings
+      // instead of the operator's accept/ignore popup.
+      if (PushNotificationService.isOrderUpdate(data)) {
+        Navigator.push(context,
+            MaterialPageRoute(builder: (_) => const Ordertransactiontab()));
+      } else {
+        PushNotificationService.showRequestPopup(context, data);
+      }
     }
   }
 
@@ -542,7 +659,6 @@ class _HomePageState extends State<HomePage> {
       setState(() {
         isWalletLoading = false;
       });
-
     }
   }
 
@@ -970,12 +1086,15 @@ class _HomePageState extends State<HomePage> {
                 _drawerTile(
                   icon: Icons.person_outline,
                   title: tr("Profile"),
-                  trailing: Text(
-                    isWalletLoading
-                        ? tr('Loading...')
-                        : '${tr('Wallet_Balance')}: ₹${walletBalance.toStringAsFixed(0)}',
-                    style: const TextStyle(fontSize: 12, color: Colors.black54),
-                  ),
+                  trailing: kShowWalletBalance
+                      ? Text(
+                          isWalletLoading
+                              ? tr('Loading...')
+                              : '${tr('Wallet_Balance')}: ₹${walletBalance.toStringAsFixed(0)}',
+                          style: const TextStyle(
+                              fontSize: 12, color: Colors.black54),
+                        )
+                      : null,
                   onTap: () {
                     Navigator.pop(context);
                     Navigator.push(
@@ -1159,198 +1278,216 @@ class _HomePageState extends State<HomePage> {
 
             // 2) Main scrollable content
             SafeArea(
-              child: SingleChildScrollView(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    // (a) Top row: user avatar, language dropdown, favorites, notifications
-                    Padding(
-                      padding: const EdgeInsets.only(
-                          left: 12, right: 12, top: 8, bottom: 8),
-                      child: Row(
-                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                        children: [
-                          Row(
+              // Header scrolls with the content; the light body panel below
+              // always fills the rest of the screen, so the teal background
+              // never shows under a short tile list.
+              child: CustomScrollView(
+                slivers: [
+                  SliverToBoxAdapter(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        // (a) Top row: user avatar, language dropdown, favorites, notifications
+                        Padding(
+                          padding: const EdgeInsets.only(
+                              left: 12, right: 12, top: 8, bottom: 8),
+                          child: Row(
+                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
                             children: [
-                              Builder(
-                                builder: (context) => IconButton(
-                                  icon: Icon(Icons.menu,
-                                      color: Colors.white, size: 30),
-                                  onPressed: () {
-                                    Scaffold.of(context).openDrawer();
-
-                                    _fetchWalletBalance();
-                                    _fetchProfilePic();
-                                  },
-                                ),
-                              ),
-                              SizedBox(width: 8),
-                              Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
+                              Row(
                                 children: [
-                                  Text(
-                                    tr("KisanDesk"),
-                                    style: TextStyle(
-                                      color: Colors.white,
-                                      fontSize: 18,
-                                      fontWeight: FontWeight.bold,
+                                  Builder(
+                                    builder: (context) => IconButton(
+                                      icon: Icon(Icons.menu,
+                                          color: Colors.white, size: 30),
+                                      onPressed: () {
+                                        Scaffold.of(context).openDrawer();
+
+                                        _fetchWalletBalance();
+                                        _fetchProfilePic();
+                                      },
                                     ),
                                   ),
-                                  SizedBox(height: 2),
-                                  Row(
+                                  SizedBox(width: 8),
+                                  Column(
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
                                     children: [
-                                      Icon(Icons.location_on_outlined,
-                                          color: Colors.white, size: 16),
-                                      SizedBox(width: 4),
                                       Text(
-                                        _locationName ?? tr("Fetching...."),
+                                        tr("KisanDesk"),
                                         style: TextStyle(
-                                            color: Colors.white, fontSize: 8),
+                                          color: Colors.white,
+                                          fontSize: 18,
+                                          fontWeight: FontWeight.bold,
+                                        ),
                                       ),
+                                      SizedBox(height: 2),
+                                      Row(
+                                        children: [
+                                          Icon(Icons.location_on_outlined,
+                                              color: Colors.white, size: 16),
+                                          SizedBox(width: 4),
+                                          Text(
+                                            _locationName ?? tr("Fetching...."),
+                                            style: TextStyle(
+                                                color: Colors.white,
+                                                fontSize: 8),
+                                          ),
+                                        ],
+                                      ),
+                                    ],
+                                  ),
+                                ],
+                              ),
+                              Row(
+                                children: [
+                                  DropdownButtonHideUnderline(
+                                    child: DropdownButton<String>(
+                                      icon: Image.asset(
+                                        'assets/lang.png',
+                                        height: 24,
+                                        width: 24,
+                                        color: Colors.white,
+                                      ),
+                                      items: <String>[
+                                        'English',
+                                        'ಕನ್ನಡ',
+                                        // 'Hindi',
+                                        // 'Marathi'
+                                      ].map((String value) {
+                                        final isSelected = (value ==
+                                                    'English' &&
+                                                context.locale.languageCode ==
+                                                    'en') ||
+                                            (value == 'ಕನ್ನಡ' &&
+                                                context.locale.languageCode ==
+                                                    'kn');
+                                        return DropdownMenuItem<String>(
+                                          value: value,
+                                          child: Row(
+                                            mainAxisSize: MainAxisSize.min,
+                                            children: [
+                                              Text(value),
+                                              if (isSelected) ...[
+                                                const SizedBox(width: 6),
+                                                const Icon(Icons.check,
+                                                    size: 16,
+                                                    color: Colors.green),
+                                              ],
+                                            ],
+                                          ),
+                                        );
+                                      }).toList(),
+                                      onChanged: (String? newValue) async {
+                                        if (newValue != null &&
+                                            !_isChangingLocale) {
+                                          _isChangingLocale = true;
+                                          Locale selectedLocale;
+                                          switch (newValue.toLowerCase()) {
+                                            case 'ಕನ್ನಡ':
+                                              selectedLocale = Locale('kn');
+                                              break;
+                                            case 'english':
+                                              selectedLocale = Locale('en');
+                                              break;
+                                            case 'hindi':
+                                              selectedLocale = Locale('hi');
+                                              break;
+                                            case 'marathi':
+                                              selectedLocale = Locale('mr');
+                                              break;
+                                            default:
+                                              selectedLocale = Locale('en');
+                                          }
+                                          await context
+                                              .setLocale(selectedLocale);
+                                          Get.updateLocale(selectedLocale);
+                                          if (!context.mounted) return;
+                                          // Most of the app reads strings via
+                                          // the plain tr('key') function rather
+                                          // than context.tr(), so already-built
+                                          // screens don't automatically rebuild
+                                          // when the locale changes. Resetting
+                                          // navigation to a fresh HomePage
+                                          // forces every tr() call to run again
+                                          // under the new locale immediately —
+                                          // same pattern RoleSwitch uses when
+                                          // switching roles.
+                                          Navigator.of(context)
+                                              .pushAndRemoveUntil(
+                                            MaterialPageRoute(
+                                                builder: (_) => HomePage()),
+                                            (route) => false,
+                                          );
+                                        }
+                                      },
+                                    ),
+                                  ),
+                                  Stack(
+                                    clipBehavior: Clip.none,
+                                    children: [
+                                      IconButton(
+                                        icon: Icon(Icons.notifications_none,
+                                            color: Colors.white),
+                                        onPressed: () async {
+                                          await Navigator.push(
+                                            context,
+                                            MaterialPageRoute(
+                                                builder: (context) =>
+                                                    AllNotificationPage()),
+                                          );
+                                          _fetchUnreadNotificationCount();
+                                        },
+                                      ),
+                                      if (_unreadNotificationCount > 0)
+                                        Positioned(
+                                          right: 6,
+                                          top: 6,
+                                          child: Container(
+                                            padding: const EdgeInsets.symmetric(
+                                                horizontal: 4, vertical: 1),
+                                            constraints: const BoxConstraints(
+                                                minWidth: 16, minHeight: 16),
+                                            decoration: BoxDecoration(
+                                              color: Colors.red,
+                                              borderRadius:
+                                                  BorderRadius.circular(8),
+                                              border: Border.all(
+                                                  color: Colors.white,
+                                                  width: 1),
+                                            ),
+                                            alignment: Alignment.center,
+                                            child: Text(
+                                              _unreadNotificationCount > 99
+                                                  ? '99+'
+                                                  : '$_unreadNotificationCount',
+                                              style: const TextStyle(
+                                                color: Colors.white,
+                                                fontSize: 9,
+                                                fontWeight: FontWeight.bold,
+                                              ),
+                                            ),
+                                          ),
+                                        ),
                                     ],
                                   ),
                                 ],
                               ),
                             ],
                           ),
-                          Row(
-                            children: [
-                              DropdownButtonHideUnderline(
-                                child: DropdownButton<String>(
-                                  icon: Image.asset(
-                                    'assets/lang.png',
-                                    height: 24,
-                                    width: 24,
-                                    color: Colors.white,
-                                  ),
-                                  items: <String>[
-                                    'English',
-                                    'ಕನ್ನಡ',
-                                    // 'Hindi',
-                                    // 'Marathi'
-                                  ].map((String value) {
-                                    final isSelected = (value == 'English' &&
-                                            context.locale.languageCode ==
-                                                'en') ||
-                                        (value == 'ಕನ್ನಡ' &&
-                                            context.locale.languageCode ==
-                                                'kn');
-                                    return DropdownMenuItem<String>(
-                                      value: value,
-                                      child: Row(
-                                        mainAxisSize: MainAxisSize.min,
-                                        children: [
-                                          Text(value),
-                                          if (isSelected) ...[
-                                            const SizedBox(width: 6),
-                                            const Icon(Icons.check,
-                                                size: 16, color: Colors.green),
-                                          ],
-                                        ],
-                                      ),
-                                    );
-                                  }).toList(),
-                                  onChanged: (String? newValue) async {
-                                    if (newValue != null &&
-                                        !_isChangingLocale) {
-                                      _isChangingLocale = true;
-                                      Locale selectedLocale;
-                                      switch (newValue.toLowerCase()) {
-                                        case 'ಕನ್ನಡ':
-                                          selectedLocale = Locale('kn');
-                                          break;
-                                        case 'english':
-                                          selectedLocale = Locale('en');
-                                          break;
-                                        case 'hindi':
-                                          selectedLocale = Locale('hi');
-                                          break;
-                                        case 'marathi':
-                                          selectedLocale = Locale('mr');
-                                          break;
-                                        default:
-                                          selectedLocale = Locale('en');
-                                      }
-                                      await context.setLocale(selectedLocale);
-                                      Get.updateLocale(selectedLocale);
-                                      if (!context.mounted) return;
-                                      // Most of the app reads strings via
-                                      // the plain tr('key') function rather
-                                      // than context.tr(), so already-built
-                                      // screens don't automatically rebuild
-                                      // when the locale changes. Resetting
-                                      // navigation to a fresh HomePage
-                                      // forces every tr() call to run again
-                                      // under the new locale immediately —
-                                      // same pattern RoleSwitch uses when
-                                      // switching roles.
-                                      Navigator.of(context).pushAndRemoveUntil(
-                                        MaterialPageRoute(
-                                            builder: (_) => HomePage()),
-                                        (route) => false,
-                                      );
-                                    }
-                                  },
-                                ),
-                              ),
-                              Stack(
-                                clipBehavior: Clip.none,
-                                children: [
-                                  IconButton(
-                                    icon: Icon(Icons.notifications_none,
-                                        color: Colors.white),
-                                    onPressed: () async {
-                                      await Navigator.push(
-                                        context,
-                                        MaterialPageRoute(
-                                            builder: (context) =>
-                                                AllNotificationPage()),
-                                      );
-                                      _fetchUnreadNotificationCount();
-                                    },
-                                  ),
-                                  if (_unreadNotificationCount > 0)
-                                    Positioned(
-                                      right: 6,
-                                      top: 6,
-                                      child: Container(
-                                        padding: const EdgeInsets.symmetric(
-                                            horizontal: 4, vertical: 1),
-                                        constraints: const BoxConstraints(
-                                            minWidth: 16, minHeight: 16),
-                                        decoration: BoxDecoration(
-                                          color: Colors.red,
-                                          borderRadius:
-                                              BorderRadius.circular(8),
-                                          border: Border.all(
-                                              color: Colors.white, width: 1),
-                                        ),
-                                        alignment: Alignment.center,
-                                        child: Text(
-                                          _unreadNotificationCount > 99
-                                              ? '99+'
-                                              : '$_unreadNotificationCount',
-                                          style: const TextStyle(
-                                            color: Colors.white,
-                                            fontSize: 9,
-                                            fontWeight: FontWeight.bold,
-                                          ),
-                                        ),
-                                      ),
-                                    ),
-                                ],
-                              ),
-                            ],
-                          ),
-                        ],
-                      ),
+                        ),
+                      ],
                     ),
+                  ),
 
-                    // (c) White container for "body" layout
-                    Container(
-                      // White background with top corners
+                  // (c) Light body panel. A plain box adapter: the tile grid
+                  // can't report an intrinsic height, so it must not sit
+                  // inside SliverFillRemaining (that throws and blanks the
+                  // whole screen).
+                  SliverToBoxAdapter(
+                    child: Container(
                       decoration: BoxDecoration(
-                        color: Colors.white,
+                        color: Color(0xFFF4F6F9),
                         borderRadius: BorderRadius.only(
                           topLeft: Radius.circular(24),
                           topRight: Radius.circular(24),
@@ -1360,7 +1497,6 @@ class _HomePageState extends State<HomePage> {
                         padding: const EdgeInsets.all(16.0),
                         child: Column(
                           children: [
-
                             // 1) Carousel (Farmer accounts only)
                             if (_isFarmerCategory) ...[
                               _buildCarouselSlideshow(),
@@ -1369,132 +1505,18 @@ class _HomePageState extends State<HomePage> {
 
                             // 2) Categories / Dashboard
                             _buildCategoriesSection(),
-                            // 3) Latest Posts
-                            Row(
-                              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                              children: [
-                                Text(
-                                  tr('Latest_Posts'),
-                                  style: TextStyle(
-                                    fontSize: 18,
-                                    fontWeight: FontWeight.bold,
-                                    color: Colors.black87,
-                                  ),
-                                ),
-                                TextButton(
-                                  onPressed: () {
-                                    Navigator.push(
-                                      context,
-                                      MaterialPageRoute(
-                                          builder: (context) => MarketPage()),
-                                    );
-                                  },
-                                  child: Text(
-                                    'See_More'.tr(),
-                                    style: TextStyle(
-                                      fontSize: 14,
-                                      color: Colors.blue,
-                                    ),
-                                  ),
-                                ),
-                              ],
-                            ),
-                            FutureBuilder<List<MarketPost>>(
-                              future: marketPostsFuture,
-                              builder: (context, snapshot) {
-                                if (snapshot.connectionState ==
-                                    ConnectionState.waiting) {
-                                  return Center(
-                                      child: CircularProgressIndicator());
-                                } else if (snapshot.hasError) {
-                                  return Center(
-                                      child: Text('Failed_to_load_market_posts')
-                                          .tr());
-                                } else if (!snapshot.hasData ||
-                                    snapshot.data!.isEmpty) {
-                                  return Center(
-                                      child: Text('No_market_posts_available.')
-                                          .tr());
-                                }
-
-                                final posts = snapshot.data!.take(3).toList();
-
-                                return ListView.builder(
-                                  shrinkWrap: true,
-                                  physics: NeverScrollableScrollPhysics(),
-                                  itemCount: posts.length,
-                                  itemBuilder: (context, index) {
-                                    final post = posts[index];
-                                    return Container(
-                                      margin: const EdgeInsets.symmetric(
-                                          vertical: 8),
-                                      decoration: BoxDecoration(
-                                        gradient: const LinearGradient(
-                                          colors: [
-                                            Colors.white,
-                                            Color(0xFFC8E6C9),
-                                          ],
-                                        ),
-                                        borderRadius: BorderRadius.circular(
-                                            16), // 🔥 ROUND CORNERS
-                                        boxShadow: [
-                                          BoxShadow(
-                                            color:
-                                                Colors.black.withOpacity(0.1),
-                                            blurRadius: 6,
-                                            offset: const Offset(0, 3),
-                                          ),
-                                        ],
-                                      ),
-                                      child: ClipRRect(
-                                        borderRadius: BorderRadius.circular(
-                                            16), // 🔥 IMPORTANT
-                                        child: ListTile(
-                                          leading: ClipRRect(
-                                            borderRadius: BorderRadius.circular(
-                                                10), // image round
-                                            child: CachedImageWidget(
-                                              imageUrl: post.imageUrl,
-                                              fit: BoxFit.cover,
-                                              width: 60,
-                                              height: 60,
-                                            ),
-                                          ),
-                                          title: Text(post.title),
-                                          subtitle: Text(
-                                              '₹${post.price} • ${post.location}'),
-                                          onTap: () {
-                                            Navigator.push(
-                                              context,
-                                              MaterialPageRoute(
-                                                builder: (context) =>
-                                                    Postdetailspage(
-                                                  name: post.title,
-                                                  price: post.price,
-                                                  imagePath: post.imageUrl,
-                                                  location: post.location,
-                                                  description: post.description,
-                                                  review: post.review,
-                                                  FarmerName: post.FarmerName,
-                                                  Phone: post.phone,
-                                                ),
-                                              ),
-                                            );
-                                          },
-                                        ),
-                                      ),
-                                    );
-                                  },
-                                );
-                              },
-                            )
-
                           ],
                         ),
                       ),
                     ),
-                  ],
-                ),
+                  ),
+                  // Empty filler in the panel colour, so the teal background
+                  // never shows below a short tile list.
+                  const SliverFillRemaining(
+                    hasScrollBody: false,
+                    child: ColoredBox(color: Color(0xFFF4F6F9)),
+                  ),
+                ],
               ),
             ),
           ],
@@ -1761,7 +1783,10 @@ class _HomePageState extends State<HomePage> {
       (UserSession.accountCategory ?? '').trim().toLowerCase();
 
   bool get _isPartnerTileCategory =>
-      _kPartnerTileCategories.contains(_normalizedAccountCategory);
+      (_menuTiles?.isNotEmpty ?? false) ||
+      _kPartnerTileCategories.contains(_normalizedAccountCategory) ||
+      UserSession.isExternalMachineOwner ||
+      UserSession.isExternalMachineOperator;
 
   bool get _isFarmerCategory {
     final category = _normalizedAccountCategory;
@@ -1796,13 +1821,14 @@ class _HomePageState extends State<HomePage> {
             child: Text(
               tr('categories'),
               style: TextStyle(
-                fontSize: 18,
-                fontWeight: FontWeight.bold,
-                color: Colors.black87,
+                fontSize: 16,
+                fontWeight: FontWeight.w700,
+                color: Color(0xFF1E293B),
+                letterSpacing: 0.2,
               ),
             ),
           ),
-          SizedBox(height: 8),
+          SizedBox(height: 12),
         ],
         _buildCategoriesGrid(),
         SizedBox(height: 16),
@@ -1811,10 +1837,14 @@ class _HomePageState extends State<HomePage> {
   }
 
   /// A Dealer/Retailer tile that resolves the store scope, then opens [page].
-  _CategoryDef _partnerTile(String imagePath, String label, Widget page) {
+  _CategoryDef _partnerTile(
+      IconData icon, Color color, String label, Widget page,
+      {String? image}) {
     return _CategoryDef(
-      imagePath: imagePath,
+      icon: icon,
+      color: color,
       label: label,
+      image: image,
       onTap: () async {
         await resolvePartnerStoreInfo();
         if (!mounted) return;
@@ -1829,86 +1859,324 @@ class _HomePageState extends State<HomePage> {
   /// null for Farmer/internal/unrecognized accounts, who use the
   /// farmer tile set (internal/unrecognized instead reach their dashboard
   /// via the drawer's "Partner_Dashboard" entry — see _buildDrawer).
+  /// A tile that just opens [page], with no store lookup first.
+  _CategoryDef _pageTile(IconData icon, Color color, String label, Widget page,
+      {String? image}) {
+    return _CategoryDef(
+      icon: icon,
+      color: color,
+      label: label,
+      image: image,
+      onTap: () =>
+          Navigator.push(context, MaterialPageRoute(builder: (_) => page)),
+    );
+  }
+
+  /// External Retailer super admins (store owners) also manage their store's
+  /// users and cash flow.
+  bool get _isRetailerSuperAdmin =>
+      UserSession.isExternalRetailer &&
+      (UserSession.accountRole ?? '').trim().toLowerCase() == 'super_admin';
+
+  _CategoryDef _storeUsersTile() => _partnerTile(
+      Icons.group_outlined,
+      _TileColors.indigo,
+      tr('Tile_Store_Users'),
+      const StoreUsersPage());
+
+  _CategoryDef _expenditureTile() => _partnerTile(
+      Icons.account_balance_outlined,
+      _TileColors.cyan,
+      tr('Tile_Expenditure'),
+      const StoreExpenditurePage());
+
+  /// Tiles from the role menu (`role_menu/get_role_menu`), in the order
+  /// the API lists them. Web routes with no app screen are skipped, and
+  /// two routes that open the same screen give one tile. Null when there's
+  /// no usable menu, so callers fall back to the built-in tile sets.
+  List<_CategoryDef>? get _menuTiles {
+    final menu = RoleMenuService.cached;
+    if (menu == null || menu.isEmpty) return null;
+    final category = _normalizedAccountCategory;
+    final tiles = <_CategoryDef>[];
+    final seen = <String>{};
+    void add(String key, _CategoryDef tile) {
+      if (seen.add(key)) tiles.add(tile);
+    }
+
+    for (final item in menu) {
+      final route = item.route.toLowerCase().trim();
+      bool ends(String suffix) => route.endsWith(suffix);
+      if (ends('/machinery-dashboard')) {
+        add(
+            'machine_dashboard',
+            _pageTile(
+                Icons.dashboard_outlined,
+                _TileColors.brand,
+                tr('Tile_Dashboard'),
+                MachineOwnerStatsPage(
+                    forOperator: UserSession.isExternalMachineOperator),
+                image: 'assets/dashboard/tile_main_dashboard.png'));
+      } else if (ends('/machinery-list')) {
+        add(
+            'machineries',
+            _pageTile(Icons.agriculture_outlined, _TileColors.amber,
+                tr('Tile_Machineries'), const ListMyMachinesPage()));
+      } else if (ends('/machine-request-orders')) {
+        add(
+            'machine_orders',
+            _pageTile(Icons.assignment_outlined, _TileColors.blue,
+                tr('Tile_Machine_Orders'), const MachineRequestOrdersPage()));
+      } else if (ends('/machine-credit')) {
+        // Credit is the owner's ledger; operators don't get it.
+        if (UserSession.isExternalMachineOwner) {
+          add(
+              'machine_credit',
+              _pageTile(Icons.account_balance_wallet_outlined, _TileColors.rose,
+                  tr('Tile_Credit'), const MachineCreditPage(),
+                  image: 'assets/dashboard/tile_credit.png'));
+        }
+      } else if (ends('/machine-owner-operators')) {
+        add(
+            'operators',
+            _pageTile(Icons.engineering_outlined, _TileColors.purple,
+                tr('Tile_Operators'), const MachineOwnerOperatorsPage()));
+      } else if (ends('/dealer-preorder/incoming-orders')) {
+        add(
+            'incoming',
+            _partnerTile(
+                Icons.move_to_inbox_outlined,
+                _TileColors.blue,
+                tr('Incoming_Orders'),
+                const PartnerOrdersPage(incoming: true)));
+      } else if (ends('/dealer-preorder/assigned-deliveries') ||
+          ends('/my-deliveries')) {
+        add(
+            'deliveries',
+            _CategoryDef(
+              icon: Icons.local_shipping_outlined,
+              color: _TileColors.blue,
+              label: tr('My_Deliveries'),
+              onTap: () => Navigator.push(
+                context,
+                MaterialPageRoute(
+                  builder: (_) => DeliveryRequestsScreen(
+                    deliveryPartnerId: UserSession.userId ?? '',
+                  ),
+                ),
+              ),
+            ));
+      } else if (ends('/dealer-preorder')) {
+        add(
+            'preorder',
+            _partnerTile(Icons.pending_actions_outlined, _TileColors.purple,
+                tr('Preorder'), const PartnerOrdersPage(),
+                image: 'assets/dashboard/tile_preorder.png'));
+      } else if (route == '/admin/dashboard' ||
+          route == '/super-admin/dashboard') {
+        add(
+            'main_dashboard',
+            _partnerTile(Icons.dashboard_outlined, _TileColors.brand,
+                tr('Main_Dashboard'), const PartnerMainDashboardPage(),
+                image: 'assets/dashboard/tile_main_dashboard.png'));
+      } else if (ends('/manage-ledger')) {
+        add(
+            'ledger',
+            _partnerTile(
+                Icons.receipt_long_outlined,
+                _TileColors.indigo,
+                tr('Order_Ledger'),
+                PartnerLedgerPage(
+                    direction: category == 'retailer' ? 'purchase' : 'sale'),
+                image: 'assets/dashboard/tile_order_ledger.png'));
+      } else if (ends('/kisandesk-catalog-products')) {
+        add(
+            'catalog',
+            _partnerTile(Icons.menu_book_outlined, _TileColors.cyan,
+                tr('Product_Catalog'), const DealerCatalogPage()));
+      } else if (ends('/dealer-inventory')) {
+        add(
+            'inventory',
+            _partnerTile(Icons.inventory_2_outlined, _TileColors.amber,
+                tr('Tile_Inventory'), const DealerInventoryPage(),
+                image: 'assets/dashboard/tile_inventory.png'));
+      } else if (ends('/retailer-inventory')) {
+        add(
+            'inventory',
+            _partnerTile(Icons.inventory_2_outlined, _TileColors.amber,
+                tr('Tile_Inventory'), const FpoInventoryDashboard(),
+                image: 'assets/dashboard/tile_inventory.png'));
+      } else if (ends('/manage-pesticides-sales')) {
+        add(
+            'sales',
+            _partnerTile(Icons.point_of_sale_outlined, _TileColors.green,
+                tr('Tile_Sales'), const FpoSalesDashboard(),
+                image: 'assets/dashboard/tile_sales.png'));
+      } else if (ends('/manage-credit')) {
+        add(
+            'credit',
+            _partnerTile(Icons.account_balance_wallet_outlined,
+                _TileColors.rose, tr('Tile_Credit'), const FpoCreditDashboard(),
+                image: 'assets/dashboard/tile_credit.png'));
+      }
+      else if (ends('/store-users') && _isRetailerSuperAdmin) {
+        add('store_users', _storeUsersTile());
+      } else if (ends('/manage-cashflow') && _isRetailerSuperAdmin) {
+        add('expenditure', _expenditureTile());
+      }
+      // Anything else (store/user admin pages, …) has no app screen yet.
+    }
+    return tiles.isEmpty ? null : tiles;
+  }
+
   List<_CategoryDef>? _buildPartnerCategoryTiles(String category) {
+    // Role-managed menu first; the fixed sets below are the fallback.
+    final fromMenu = _menuTiles;
+    if (fromMenu != null) return fromMenu;
+
+    // External machine owners (super_admin).
+    if (UserSession.isExternalMachineOwner) {
+      return [
+        _pageTile(Icons.dashboard_outlined, _TileColors.brand,
+            tr('Tile_Dashboard'), const MachineOwnerStatsPage(),
+            image: 'assets/dashboard/tile_main_dashboard.png'),
+        _pageTile(Icons.agriculture_outlined, _TileColors.amber,
+            tr('Tile_Machineries'), const ListMyMachinesPage()),
+        _pageTile(Icons.assignment_outlined, _TileColors.blue,
+            tr('Tile_Machine_Orders'), const MachineRequestOrdersPage()),
+        _pageTile(Icons.engineering_outlined, _TileColors.purple,
+            tr('Tile_Operators'), const MachineOwnerOperatorsPage()),
+        _pageTile(Icons.account_balance_wallet_outlined, _TileColors.rose,
+            tr('Tile_Credit'), const MachineCreditPage(),
+            image: 'assets/dashboard/tile_credit.png'),
+      ];
+    }
+    // External machine-owner operators: Dashboard and Machine Orders only.
+    if (UserSession.isExternalMachineOperator) {
+      return [
+        _pageTile(
+            Icons.dashboard_outlined,
+            _TileColors.brand,
+            tr('Tile_Dashboard'),
+            const MachineOwnerStatsPage(forOperator: true),
+            image: 'assets/dashboard/tile_main_dashboard.png'),
+        _pageTile(Icons.assignment_outlined, _TileColors.blue,
+            tr('Tile_Machine_Orders'), const MachineRequestOrdersPage()),
+      ];
+    }
     if (category == 'dealer') {
       return [
         _partnerTile(
-          'assets/dashboard/incoming_orders.svg',
+          Icons.move_to_inbox_outlined,
+          _TileColors.blue,
           tr('Incoming_Orders'),
           const PartnerOrdersPage(incoming: true),
         ),
         _partnerTile(
-          'assets/dashboard/main_dashboard.svg',
+          Icons.dashboard_outlined,
+          _TileColors.brand,
           tr('Main_Dashboard'),
           const PartnerMainDashboardPage(),
+          image: 'assets/dashboard/tile_main_dashboard.png',
         ),
         _partnerTile(
-          'assets/dashboard/order_ledger.svg',
+          Icons.receipt_long_outlined,
+          _TileColors.indigo,
           tr('Order_Ledger'),
           const PartnerLedgerPage(direction: 'sale'),
+          image: 'assets/dashboard/tile_order_ledger.png',
         ),
         _partnerTile(
-          'assets/dashboard/product_catalog.svg',
+          Icons.menu_book_outlined,
+          _TileColors.cyan,
           tr('Product_Catalog'),
           const DealerCatalogPage(),
         ),
         _partnerTile(
-          'assets/dashboard/inventory_dashboard.svg',
-          tr('Inventory_Dashboard'),
+          Icons.inventory_2_outlined,
+          _TileColors.amber,
+          tr('Tile_Inventory'),
           const DealerInventoryPage(),
+          image: 'assets/dashboard/tile_inventory.png',
         ),
         _partnerTile(
-          'assets/dashboard/sales_dashboard.svg',
-          tr('Sales_Dashboard'),
+          Icons.point_of_sale_outlined,
+          _TileColors.green,
+          tr('Tile_Sales'),
           const FpoSalesDashboard(),
+          image: 'assets/dashboard/tile_sales.png',
         ),
         _partnerTile(
-          'assets/dashboard/credit_dashboard.svg',
-          tr('Credit_Dashboard'),
+          Icons.account_balance_wallet_outlined,
+          _TileColors.rose,
+          tr('Tile_Credit'),
           const FpoCreditDashboard(),
+          image: 'assets/dashboard/tile_credit.png',
         ),
       ];
     }
     if (category == 'retailer') {
+      // Main Dashboard, Preorder and Order Ledger are only for external
+      // retailers; everyone else sees Sales, Credit and Inventory in the
+      // same relative order.
+      final external = UserSession.isExternalRetailer;
       return [
-        _partnerTile(
-          'assets/dashboard/inventory_dashboard.svg',
-          tr('Inventory_Dashboard'),
-          const FpoInventoryDashboard(),
-        ),
-        _partnerTile(
-          'assets/dashboard/sales_dashboard.svg',
-          tr('Sales_Dashboard'),
-          const FpoSalesDashboard(),
-        ),
-        _partnerTile(
-          'assets/dashboard/credit_dashboard.svg',
-          tr('Credit_Dashboard'),
-          const FpoCreditDashboard(),
-        ),
-        if (UserSession.isExternalRetailer) ...[
+        if (external)
           _partnerTile(
-            'assets/dashboard/preorder.svg',
-            tr('Preorder'),
-            const PartnerOrdersPage(),
-          ),
-          _partnerTile(
-            'assets/dashboard/order_ledger.svg',
-            tr('Order_Ledger'),
-            const PartnerLedgerPage(direction: 'purchase'),
-          ),
-          _partnerTile(
-            'assets/dashboard/main_dashboard.svg',
+            Icons.dashboard_outlined,
+            _TileColors.brand,
             tr('Main_Dashboard'),
             const PartnerMainDashboardPage(),
+            image: 'assets/dashboard/tile_main_dashboard.png',
           ),
+        _partnerTile(
+          Icons.point_of_sale_outlined,
+          _TileColors.green,
+          tr('Tile_Sales'),
+          const FpoSalesDashboard(),
+          image: 'assets/dashboard/tile_sales.png',
+        ),
+        if (external)
+          _partnerTile(
+            Icons.pending_actions_outlined,
+            _TileColors.purple,
+            tr('Preorder'),
+            const PartnerOrdersPage(),
+            image: 'assets/dashboard/tile_preorder.png',
+          ),
+        _partnerTile(
+          Icons.account_balance_wallet_outlined,
+          _TileColors.rose,
+          tr('Tile_Credit'),
+          const FpoCreditDashboard(),
+          image: 'assets/dashboard/tile_credit.png',
+        ),
+        _partnerTile(
+          Icons.inventory_2_outlined,
+          _TileColors.amber,
+          tr('Tile_Inventory'),
+          const FpoInventoryDashboard(),
+          image: 'assets/dashboard/tile_inventory.png',
+        ),
+        if (external)
+          _partnerTile(
+            Icons.receipt_long_outlined,
+            _TileColors.indigo,
+            tr('Order_Ledger'),
+            const PartnerLedgerPage(direction: 'purchase'),
+            image: 'assets/dashboard/tile_order_ledger.png',
+          ),
+        if (_isRetailerSuperAdmin) ...[
+          _expenditureTile(),
+          _storeUsersTile(),
         ],
       ];
     }
     if (category == 'delivery') {
       return [
         _CategoryDef(
-          imagePath: 'assets/Transportm.png',
+          icon: Icons.local_shipping_outlined,
+          color: _TileColors.blue,
           label: tr('My_Deliveries'),
           onTap: () => Navigator.push(
             context,
@@ -1924,7 +2192,8 @@ class _HomePageState extends State<HomePage> {
     if (category == 'machine partner' || category == 'machine') {
       return [
         _CategoryDef(
-          imagePath: 'assets/machinerynew.png',
+          icon: Icons.agriculture_outlined,
+          color: _TileColors.amber,
           label: tr('Machine_Rental_Partner'),
           onTap: () => Navigator.push(
             context,
@@ -1946,13 +2215,20 @@ class _HomePageState extends State<HomePage> {
     final List<_CategoryDef> categories = partnerTiles ??
         [
           _CategoryDef(
-              imagePath: 'assets/fertilizersnew.png', label: tr('Fertilizers')),
+              icon: Icons.eco_outlined,
+              color: _TileColors.green,
+              photo: 'assets/fertilizersnew.png',
+              label: tr('Fertilizers')),
           _CategoryDef(
-              imagePath: 'assets/machinerynew.png', label: tr('Machinery')),
+              icon: Icons.agriculture_outlined,
+              color: _TileColors.amber,
+              photo: 'assets/machinerynew.png',
+              label: tr('Machinery')),
           _CategoryDef(
-            imagePath: 'assets/market_tile.png',
-            label: tr('Market'),
-          ),
+              icon: Icons.storefront_outlined,
+              color: _TileColors.blue,
+              photo: 'assets/market_tile.png',
+              label: tr('Market')),
           // Farmer accounts (per `verify_otp`'s `result.role`) don't get
           // the Partner tile — they see a "Govt Schemes" placeholder
           // instead. Everyone else keeps the Partner tile, which opens
@@ -1960,38 +2236,69 @@ class _HomePageState extends State<HomePage> {
           // same destination as tapping "Partner" in the app-bar switch.
           if (UserSession.accountRole == UserSession.kRoleFarmer)
             _CategoryDef(
-                imagePath: 'assets/govtschemes.png', label: tr('Govt Schemes'))
+                icon: Icons.account_balance_outlined,
+                color: _TileColors.indigo,
+                photo: 'assets/govtschemes.png',
+                label: tr('Govt Schemes'))
           else
-            _CategoryDef(imagePath: 'assets/partner.PNG', label: tr('Partner')),
+            _CategoryDef(
+                icon: Icons.handshake_outlined,
+                color: _TileColors.brand,
+                photo: 'assets/partner.PNG',
+                label: tr('Partner')),
         ];
 
-    return LayoutBuilder(
-      // <-- ADDED: to get screen width
-      builder: (context, constraints) {
-        double cardWidth = (constraints.maxWidth - 20 - 10) /
-            2; // screen - padding - spacing / 2
-        return GridView.builder(
-          shrinkWrap: true,
-          physics: NeverScrollableScrollPhysics(),
-          itemCount: categories.length,
-          padding: const EdgeInsets.symmetric(
-              horizontal: 10), // <-- CHANGED: 10 each side
-          gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-            crossAxisCount: 2,
-            crossAxisSpacing: 10.0,
-            mainAxisSpacing: 10.0,
-            childAspectRatio: cardWidth / (cardWidth * 1.15),
-          ),
-          itemBuilder: (context, index) {
-            final category = categories[index];
-            return _CategoryCard(
-              imageUrl: category.imagePath,
-              networkImageUrl: category.networkImageUrl,
-              iconData: category.icon,
-              label: category.label,
-              onTap: category.onTap ?? () => _handleCategoryTap(index),
-            );
-          },
+    // user_category "Farmer" keeps the original photo tiles; every other
+    // category gets the icon tiles below.
+    if (partnerTiles == null && _normalizedAccountCategory == 'farmer') {
+      return LayoutBuilder(
+        builder: (context, constraints) {
+          final cardWidth = (constraints.maxWidth - 10) / 2;
+          return GridView.builder(
+            shrinkWrap: true,
+            physics: const NeverScrollableScrollPhysics(),
+            itemCount: categories.length,
+            padding: EdgeInsets.zero,
+            gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+              crossAxisCount: 2,
+              crossAxisSpacing: 10,
+              mainAxisSpacing: 10,
+              childAspectRatio: cardWidth / (cardWidth * 1.15),
+            ),
+            itemBuilder: (context, index) {
+              final category = categories[index];
+              return _PhotoCategoryCard(
+                image: category.photo!,
+                label: category.label,
+                onTap: category.onTap ?? () => _handleCategoryTap(index),
+              );
+            },
+          );
+        },
+      );
+    }
+
+    return GridView.builder(
+      shrinkWrap: true,
+      physics: const NeverScrollableScrollPhysics(),
+      itemCount: categories.length,
+      padding: EdgeInsets.zero,
+      gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+        crossAxisCount: 2,
+        crossAxisSpacing: 12,
+        mainAxisSpacing: 12,
+        // Fixed height rather than an aspect ratio, so tiles stay compact
+        // on wide phones and the two-line labels always fit.
+        mainAxisExtent: 120,
+      ),
+      itemBuilder: (context, index) {
+        final category = categories[index];
+        return _CategoryCard(
+          icon: category.icon,
+          color: category.color,
+          image: category.image,
+          label: category.label,
+          onTap: category.onTap ?? () => _handleCategoryTap(index),
         );
       },
     );
@@ -2237,10 +2544,9 @@ class _HomePageState extends State<HomePage> {
     // Govt Schemes tile — see _buildCategoriesGrid for how that's decided.
     if (index == 3) {
       if (UserSession.accountRole == UserSession.kRoleFarmer) {
-        // Govt Schemes — not built yet, just show the coming-soon page.
         Navigator.push(
           context,
-          MaterialPageRoute(builder: (context) => ComingSoonPage()),
+          MaterialPageRoute(builder: (context) => const GovtSchemesPage()),
         );
         return;
       }
@@ -2257,7 +2563,12 @@ class _HomePageState extends State<HomePage> {
     final destinationPage = Category['page'] as Widget;
     final moduleKey = Category['key'] as String;
 
-    if (moduleKey.isEmpty) {
+    // Machinery booking is always open to user_category "Farmer",
+    // regardless of the server's module flag.
+    final farmerMachinery =
+        moduleKey == 'machinery' && _normalizedAccountCategory == 'farmer';
+
+    if (moduleKey.isEmpty || farmerMachinery) {
       Navigator.push(
         context,
         MaterialPageRoute(builder: (context) => destinationPage),

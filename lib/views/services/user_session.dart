@@ -132,6 +132,28 @@ class UserSession {
   static String? get accountCategory =>
       currentUser?['user_category'] as String?;
 
+  /// `user_type: "External"` + `user_category: "Machine_owner"` +
+  /// `role: "super_admin"` accounts get the machine-owner tiles on
+  /// HomePage (Dashboard / Machineries / Machine Orders / Operators).
+  static bool get isExternalMachineOwner {
+    String normalized(Object? value) =>
+        value?.toString().trim().toLowerCase() ?? '';
+    return normalized(accountCategory) == 'machine_owner' &&
+        normalized(currentUser?['user_type']) == 'external' &&
+        normalized(accountRole) == 'super_admin';
+  }
+
+  /// `user_type: "External"` + `user_category: "Machine_owner"` +
+  /// `role: "operator"` accounts get only Dashboard / Machine Orders tiles
+  /// on HomePage.
+  static bool get isExternalMachineOperator {
+    String normalized(Object? value) =>
+        value?.toString().trim().toLowerCase() ?? '';
+    return normalized(accountCategory) == 'machine_owner' &&
+        normalized(currentUser?['user_type']) == 'external' &&
+        normalized(accountRole) == 'operator';
+  }
+
   /// `user_type: "External"` + `user_category: "Retailer"` accounts get the
   /// extra Preorder / Order Ledger / Main Dashboard tiles on HomePage.
   static bool get isExternalRetailer {
@@ -180,16 +202,32 @@ class UserSession {
   // ---------------------------------------------------------------------
   static String? get partnerAdminUserId =>
       _firstNonEmpty([currentUser?['partnerAdminUserId'], currentUser?['_id']]);
-  static String? get partnerStoreId => _firstNonEmpty([
-        currentUser?['partnerStoreId'],
-        currentUser?['store_id'],
-        (currentUser?['stores'] as List?)?.firstOrNull,
-      ]);
+  /// For super admins the login's `store_id` can differ from the store
+  /// they actually run (`stores`, which matches `admin/get_store_list`),
+  /// so `stores` comes first for them.
+  static String? get partnerStoreId {
+    final superAdmin =
+        (accountRole ?? '').trim().toLowerCase() == 'super_admin';
+    final listed = (currentUser?['stores'] as List?)?.firstOrNull;
+    return _firstNonEmpty([
+      currentUser?['partnerStoreId'],
+      if (superAdmin) listed,
+      currentUser?['store_id'],
+      listed,
+    ]);
+  }
   static String? get partnerUserType => _firstNonEmpty([
         currentUser?['partnerUserType'],
         currentUser?['legacy_user_type'],
         currentUser?['user_type'],
       ]);
+
+  /// Store details from the `verify_otp` login response, shown on the
+  /// sales invoice header and support line.
+  static String? get storeName => _firstNonEmpty([currentUser?['store_name']]);
+  static String? get storeAddress => _firstNonEmpty([currentUser?['address']]);
+  static String? get storePhone =>
+      _firstNonEmpty([currentUser?['phone_number']]);
 
   static String? _firstNonEmpty(List<Object?> values) {
     for (final value in values) {

@@ -7,7 +7,6 @@ import 'dart:convert';
 
 import '../services/api_config.dart';
 import '../services/user_session.dart';
-import 'machinery_rent_page.dart';
 import 'orderTransactionTab.dart';
 import '../../src/shared/presentation/widgets/app_message_dialog.dart';
 
@@ -284,6 +283,17 @@ class _BookPageState extends State<BookPage> {
 
     setState(() => isSubmitting = true);
 
+    // Farmer accounts book through the machine-rental request flow (the
+    // owner/operator gets the request and accepts it via
+    // machine_request_order/respond_to_request); others keep the older
+    // book_machinary endpoint. Vehicles (car/cruiser) also stay on the old
+    // endpoint: request_machine_rental requires a workType, and vehicle
+    // bookings have none.
+    if (UserSession.isFarmerCategory && !isVehicle) {
+      await _requestMachineRental();
+      return;
+    }
+
     final uri = Uri.parse("${KD.api}/app/book_machinary");
 
     final payload = {
@@ -340,6 +350,53 @@ class _BookPageState extends State<BookPage> {
     }
 
     setState(() => isSubmitting = false);
+  }
+
+  /// `app/request_machine_rental` — booking for farmer accounts.
+  Future<void> _requestMachineRental() async {
+    final quantityText = isHarvest ? "$quantity acre" : "$quantity hour";
+
+    final payload = <String, dynamic>{
+      "userId": UserSession.userId,
+      "machineName": widget.selectedMachineEnglish,
+      "workType": selectedWorkTypeEnglish ?? "",
+      "workDate": bookingDate!,
+      "workInQuantity": quantityText,
+      "description": descriptionController.text.trim(),
+    };
+
+    try {
+      final res = await http
+          .post(
+            Uri.parse("${KD.api}/app/request_machine_rental"),
+            headers: {'Content-Type': 'application/json'},
+            body: jsonEncode(payload),
+          )
+          .timeout(const Duration(seconds: 20));
+
+      Map<String, dynamic>? data;
+      try {
+        data = (jsonDecode(res.body) as Map).cast<String, dynamic>();
+      } catch (_) {
+        debugPrint('request_machine_rental: non-JSON ${res.statusCode}');
+      }
+      if (!mounted) return;
+
+      if (data?["status"] == "success") {
+        showSuccessPopup();
+      } else {
+        showAppMessageDialog(context,
+            message: data?["message"]?.toString() ?? tr('Something_went_wrong'),
+            isError: true);
+      }
+    } catch (e) {
+      debugPrint('request_machine_rental failed: $e');
+      if (!mounted) return;
+      showAppMessageDialog(context,
+          message: tr('Please_check_your_internet_connection'), isError: true);
+    }
+
+    if (mounted) setState(() => isSubmitting = false);
   }
 
   /// IMAGE

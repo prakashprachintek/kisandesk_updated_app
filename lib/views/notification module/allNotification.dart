@@ -3,6 +3,7 @@ import 'package:easy_localization/easy_localization.dart';
 import 'package:http/http.dart' as http;
 import 'dart:convert';
 import 'notification_page.dart';
+import 'fertilizer_order_popup.dart';
 import 'notification_data.dart';
 import '../services/api_config.dart';
 import '../services/user_session.dart';
@@ -87,12 +88,26 @@ class _AllNotificationPageState extends State<AllNotificationPage> {
   Widget _tile(NotificationData n) {
     return GestureDetector(
       onTap: () async {
-        await Navigator.push(
-          context,
-          MaterialPageRoute(
-            builder: (_) => NotificationPage(notificationData: n),
-          ),
-        );
+        // Order updates ("Your order KD… is out for delivery") open the
+        // order's details; only real machine requests open the
+        // accept/ignore request page.
+        final data = {'title': n.title, 'body': n.body, 'orderId': ''};
+        if (FertilizerOrderPush.matches(data)) {
+          await showDialog(
+            context: context,
+            builder: (_) => FertilizerOrderPopup(
+              order: FertilizerOrderPush.fromData(data,
+                  title: n.title, body: n.body),
+            ),
+          );
+        } else {
+          await Navigator.push(
+            context,
+            MaterialPageRoute(
+              builder: (_) => NotificationPage(notificationData: n),
+            ),
+          );
+        }
 
         if (!n.read) _markAsRead(n.reqId);
       },

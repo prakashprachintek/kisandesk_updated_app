@@ -1,14 +1,14 @@
 import 'dart:async';
 import 'package:easy_localization/easy_localization.dart';
-import 'package:firebase_messaging/firebase_messaging.dart';
+import '../notification module/push_notification_service.dart';
 import 'package:flutter/material.dart';
 import 'package:lottie/lottie.dart';
 import 'package:http/http.dart' as http;
 import 'package:mainproject1/src/features/auth/view/login_screen.dart';
-import 'package:mainproject1/views/auth/MobileVerificationScreen.dart';
 import 'dart:convert';
 import '../services/user_session.dart';
 import '../services/api_config.dart';
+import '../services/role_menu_service.dart';
 import '../home/HomePage.dart';
 import '../../src/shared/presentation/widgets/role_switch.dart';
 import '../widgets/GradientAuthButton.dart';
@@ -159,14 +159,20 @@ class _OTPVerificationScreenState extends State<OTPVerificationScreen>
     });
 
     final url = Uri.parse("${KD.api}/admin/verify_otp");
-    String? token = await FirebaseMessaging.instance.getToken();
-
     try {
+      // FCM token for push notifications (booking requests / order
+      // updates). Sent as "" if it couldn't be generated, so login isn't
+      // blocked; onTokenRefresh syncs it later.
+      final token = await PushNotificationService.getFcmToken();
+
       final response = await http.post(
         url,
         headers: {"Content-Type": "application/json"},
-        body: jsonEncode(
-            {"phoneNumber": widget.phoneNumber, "otp": otp, "token": token}),
+        body: jsonEncode({
+          "phoneNumber": widget.phoneNumber,
+          "otp": otp,
+          "token": token ?? "",
+        }),
       );
 
       final data = jsonDecode(response.body);
@@ -177,6 +183,9 @@ class _OTPVerificationScreenState extends State<OTPVerificationScreen>
           if (widget.initialRole != null) {
             await UserSession.setRole(widget.initialRole!);
           }
+          // Role-based home tiles (skipped for farmers; on failure the
+          // home screen falls back to its built-in tiles).
+          await RoleMenuService.refresh();
           if (!mounted) return;
           Navigator.pushAndRemoveUntil(
             context,

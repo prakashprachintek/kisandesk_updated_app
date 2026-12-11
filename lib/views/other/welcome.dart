@@ -1,9 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
-import 'package:mainproject1/main.dart';
-import 'package:mainproject1/views/auth/AuthSelectionScreen.dart';
 import 'package:easy_localization/easy_localization.dart';
-import 'package:mainproject1/views/splashs/SplashScreen.dart';
 
 import '../auth/MobileVerificationScreen.dart';
 
@@ -13,19 +10,19 @@ class KisanDeskScreen extends StatefulWidget {
 }
 
 class _KisanDeskScreenState extends State<KisanDeskScreen> {
-  // Variable to hold the currently selected locale — Kannada is the
-  // default for this farmer-facing app.
-  Locale? _selectedLocale = const Locale('kn');
+  // Variable to hold the currently selected locale — English is the
+  // default when a user starts the app; they can switch on this screen.
+  Locale? _selectedLocale = const Locale('en');
 
   @override
   void initState() {
     super.initState();
-    // Make the pre-highlighted Kannada tile match the actual app locale
+    // Make the pre-highlighted English tile match the actual app locale
     // (not just the UI highlight) before the user taps anything.
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
-      context.setLocale(const Locale('kn'));
-      Get.updateLocale(const Locale('kn'));
+      context.setLocale(const Locale('en'));
+      Get.updateLocale(const Locale('en'));
     });
   }
 

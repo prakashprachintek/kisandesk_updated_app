@@ -8,6 +8,7 @@ import 'package:mainproject1/views/partner/fpo_agro_partner_home_page.dart';
 import 'package:mainproject1/views/partner/kisandesk_admin_dashboard.dart';
 import 'package:mainproject1/views/partner/partner_account_pending_page.dart';
 import 'package:mainproject1/views/services/api_config.dart';
+import 'package:mainproject1/views/services/role_menu_service.dart';
 import 'package:mainproject1/views/services/user_session.dart';
 
 /// Resolves and caches this user's store scope (userId/storeId/userType)
@@ -20,6 +21,12 @@ import 'package:mainproject1/views/services/user_session.dart';
 /// Retailer dashboard tiles can call it directly before pushing an
 /// Inventory/Sales/Credit screen, not just [switchToPartnerMode].
 Future<void> resolvePartnerStoreInfo() async {
+  // Store super admins (e.g. a Retailer's super_admin): use their store
+  // list, like the web panel, not the phone lookup / login store_id.
+  if (RoleMenuService.isStoreSuperAdmin &&
+      await RoleMenuService.resolveSuperAdminStore() != null) {
+    return;
+  }
   final phone = UserSession.user?['phone']?.toString();
   if (phone == null || phone.isEmpty) return;
 

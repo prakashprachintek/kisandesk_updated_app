@@ -1,7 +1,5 @@
-import 'package:carousel_slider/carousel_slider.dart';
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
-import 'package:mainproject1/views/fertilizers/fertilizer_offer_model.dart';
 import 'package:mainproject1/views/fertilizers/my_fertilizer_orders_screen.dart';
 import 'package:mainproject1/src/shared/presentation/widgets/app_message_dialog.dart';
 import '../services/user_session.dart';
@@ -11,8 +9,9 @@ import 'manage_address_screen.dart';
 import 'cart_service.dart';
 import 'fertilizer_api_service.dart';
 import 'fertilizer_model.dart';
+import 'add_address_screen.dart';
+import 'delivery_pincode.dart';
 import 'fertilizer_ui.dart';
-import 'package:shared_preferences/shared_preferences.dart';
 import 'cart_screen.dart';
 
 enum PaymentMethod { cod, online }
@@ -32,14 +31,12 @@ class _AddressScreenState extends State<AddressScreen> {
   PaymentMethod _paymentMethod = PaymentMethod.cod;
   Address? _selectedAddress;
   bool _isInitializing = true;
-  double _discountPercent = 0;
 
   final ScrollController _scrollController = ScrollController();
 
   @override
   void initState() {
     super.initState();
-    _loadDiscount();
     _cartFuture = widget.isBuyNow
         ? CartService().getTempBuyNowCart()
         : CartService().getCart();
@@ -55,14 +52,6 @@ class _AddressScreenState extends State<AddressScreen> {
     _initializeDefaultAddress();
   }
 
-  Future<void> _loadDiscount() async {
-    final prefs = await SharedPreferences.getInstance();
-    final discount = prefs.getDouble('fertilizer_discount') ?? 0;
-
-    setState(() {
-      _discountPercent = discount;
-    });
-  }
 
   void _handleEditClick(BuildContext context, String productId) {
     if (widget.isBuyNow) {
@@ -102,7 +91,9 @@ class _AddressScreenState extends State<AddressScreen> {
         taluka: user['taluka'] ?? '',
         district: user['district'] ?? '',
         state: user['state'] ?? '',
-        pincode: user['pincode'] ?? '',
+        // The pincode the farmer gave on their first add wins over the
+        // profile's.
+        pincode: await DeliveryPincode.get() ?? (user['pincode'] ?? ''),
         isDefault: true,
       );
 
@@ -141,7 +132,76 @@ class _AddressScreenState extends State<AddressScreen> {
     ].where((s) => s.isNotEmpty).join(', ');
   }
 
+  Future<List<CartItem>> _withStoreAndPrice(List<CartItem> items) async {
+    if (items.every((i) => i.storeId.isNotEmpty && i.unitPrice > 0)) {
+      return items;
+    }
+    final catalogue = (await FertilizerApiService().fetchFertilizers()).results;
+    return items.map((i) {
+      if (i.storeId.isNotEmpty && i.unitPrice > 0) return i;
+      final match = catalogue.firstWhere(
+        (f) => f.productId == i.productId,
+        orElse: () => Fertilizer.notFound(i.productId),
+      );
+      final price = i.unitPrice > 0 ? i.unitPrice : match.discountedPrice;
+      return CartItem(
+        productId: i.productId,
+        storeId: i.storeId.isNotEmpty ? i.storeId : match.storeId,
+        quantity: i.quantity,
+        unitPrice: price,
+        totalValue: price * i.quantity,
+      );
+    }).toList();
+  }
+
+  /// Names of the delivery-address fields that are empty or invalid.
+  List<String> _missingAddressFields(Address a) {
+    bool blank(String v) => v.trim().isEmpty;
+    return [
+      if (blank(a.fullName)) 'full_name'.tr(),
+      if (!RegExp(r'^\d{10}$').hasMatch(
+          a.phone.replaceAll(RegExp(r'\D'), '').replaceFirst(RegExp(r'^91(?=\d{10}$)'), '')))
+        'phone'.tr(),
+      if (blank(a.houseDetails)) 'House No.,_Street,_Landmark'.tr(),
+      if (blank(a.village)) 'village'.tr(),
+      if (blank(a.taluka)) 'Taluka/Tehsil'.tr(),
+      if (blank(a.district)) 'district'.tr(),
+      if (blank(a.state)) 'state'.tr(),
+      if (!RegExp(r'^[1-9]\d{5}$').hasMatch(a.pincode.trim())) 'pincode'.tr(),
+    ];
+  }
+
+  /// Every address field is required. If any is missing, say which and
+  /// open the address for editing; true only when the address is complete.
+  Future<bool> _ensureCompleteAddress() async {
+    final address = _selectedAddress!;
+    final missing = _missingAddressFields(address);
+    if (missing.isEmpty) return true;
+
+    await showAppMessageDialog(
+      context,
+      message: 'Complete_address_fields'
+          .tr(namedArgs: {'fields': missing.join(', ')}),
+      isError: true,
+    );
+    if (!mounted) return false;
+    final saved = await Navigator.push(
+      context,
+      MaterialPageRoute(
+          builder: (_) => AddAddressScreen(existingAddress: address)),
+    );
+    if (saved == true) {
+      final updated = (await AddressService.getAddresses())
+          .where((a) => a.id == address.id);
+      if (updated.isNotEmpty && mounted) {
+        setState(() => _selectedAddress = updated.first);
+      }
+    }
+    return false;
+  }
+
   Future<void> _placeOrder() async {
+    if (_selectedAddress != null && !await _ensureCompleteAddress()) return;
     if (_selectedAddress == null) {
       await showAppMessageDialog(
         context,
@@ -180,26 +240,27 @@ class _AddressScreenState extends State<AddressScreen> {
       final addressString =
           "$_fullDeliveryAddress\n${_selectedAddress!.fullName} | ${_selectedAddress!.phone}";
 
-      final discountAmount =
-    (cart.totalCartValue * _discountPercent) / 100;
+      // No discount is applied at checkout: the order total is the cart
+      // total, and the API gets discount "0".
+      final finalAmount = cart.totalCartValue;
 
-final finalAmount = cart.totalCartValue - discountAmount;
+      // Older saved carts have no store/price on their lines — fill them
+      // from the catalogue so every product line carries both.
+      final items = await _withStoreAndPrice(cart.items);
 
-      final response = await FertilizerApiService().bookFertilizerOrder(
+      final result = await FertilizerApiService().bookFertilizerOrder(
         userId: userId,
-        products: cart.items
-            .map((item) => {
-                  'id': item.productId,
-                  'quantity': item.quantity.toString(),
-                })
-            .toList(),
-            amount: finalAmount.toStringAsFixed(0),
-        address: addressString,
+        items: items,
+        deliveryAddress: addressString,
+        deliveryPincode: _selectedAddress!.pincode.trim(),
+        discount: 0,
+        paymentMode:
+            _paymentMethod == PaymentMethod.cod ? 'Cash' : 'Online',
       );
 
       if (!mounted) return;
 
-      if (response['status'] == 'success') {
+      if (result.success) {
         if (widget.isBuyNow) {
           await CartService().clearTempBuyNowCart();
         } else {
@@ -225,9 +286,12 @@ final finalAmount = cart.totalCartValue - discountAmount;
         // this same Scaffold used to crash the app right after checkout.
         await showAppMessageDialog(
           context,
-          message: _paymentMethod == PaymentMethod.cod
-              ? 'Order placed! Pay ₹${cart.totalCartValue.toStringAsFixed(0)} on delivery'
-              : 'Order placed successfully!',
+          message: [
+            if (result.orderCode.isNotEmpty) 'Order ${result.orderCode}',
+            _paymentMethod == PaymentMethod.cod
+                ? 'Order placed! Pay ₹${(result.totalAmount ?? finalAmount).toStringAsFixed(0)} on delivery'
+                : 'Order placed successfully!',
+          ].join('\n'),
         );
 
         if (!mounted) return;
@@ -243,7 +307,7 @@ final finalAmount = cart.totalCartValue - discountAmount;
       } else {
         await showAppMessageDialog(
           context,
-          message: response['message'] ?? 'Order failed',
+          message: result.message.isNotEmpty ? result.message : 'Order failed',
           isError: true,
         );
       }
@@ -289,10 +353,7 @@ final finalAmount = cart.totalCartValue - discountAmount;
                     snapshot.data ?? Cart(items: [], totalCartValue: 0.0);
                 final totalAmount = cart.totalCartValue;
 
-final discountAmount =
-    (totalAmount * _discountPercent) / 100;
-
-final finalAmount = totalAmount - discountAmount;
+                final finalAmount = totalAmount;
 
                 return SingleChildScrollView(
                   controller: _scrollController,
@@ -464,7 +525,8 @@ final finalAmount = totalAmount - discountAmount;
                           final totalAmount = cart.totalCartValue;
 
                           final fertilizerMap = {
-                            for (var f in fertilizers.results) f.productId: f
+                            for (var f in fertilizers.results) f.productId: f,
+                            for (var f in fertilizers.results) f.cartKey: f
                           };
 
                           return Card(
@@ -526,6 +588,7 @@ final finalAmount = totalAmount - discountAmount;
                                   child: Column(
                                     children: cart.items.map((item) {
                                       final fertilizer =
+                                          fertilizerMap[item.key] ??
                                           fertilizerMap[item.productId] ??
                                               Fertilizer.notFound(
                                                   item.productId);
@@ -620,19 +683,6 @@ final finalAmount = totalAmount - discountAmount;
                                       Column(
   crossAxisAlignment: CrossAxisAlignment.end,
   children: [
-    Text(
-      '₹${totalAmount.toStringAsFixed(0)}',
-      style: const TextStyle(
-        fontSize: 20,
-        decoration: TextDecoration.lineThrough,
-        color: Colors.grey,
-      ),
-    ),
-    if (_discountPercent > 0)
-      Text(
-        '-${_discountPercent.toStringAsFixed(0)}%',
-        style: const TextStyle(color: Colors.green),
-      ),
     Text(
       '₹${finalAmount.toStringAsFixed(0)}',
       style: const TextStyle(

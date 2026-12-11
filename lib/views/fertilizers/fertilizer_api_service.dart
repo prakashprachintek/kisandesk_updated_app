@@ -60,7 +60,9 @@ class FertilizerApiService {
       ).timeout(_kApiTimeout);
       if (response.statusCode == 200) {
         final Map<String, dynamic> json = jsonDecode(response.body);
-        return RichFertilizerOrderResponse.fromJson(json);
+        final result = RichFertilizerOrderResponse.fromJson(json);
+        await _fillMissingProducts(result.results);
+        return result;
       } else {
         throw Exception('Failed to load orders: ${response.statusCode}');
       }
@@ -69,33 +71,88 @@ class FertilizerApiService {
     }
   }
 
-  Future<Map<String, dynamic>> bookFertilizerOrder({
-    required String userId,
-    required List<Map<String, String>> products,
-    required String amount,
-    required String address,
-  }) async {
+  /// The orders API returns some lines with only a product id (no
+  /// populated product), which showed as "Unknown Product · ₹0". Look those
+  /// up in the fertilizer catalogue by id. Best effort: if the catalogue
+  /// can't be loaded, the orders still show.
+  Future<void> _fillMissingProducts(List<RichFertilizerOrder> orders) async {
+    final needsLookup = orders
+        .any((o) => o.products.any((line) => line.product.isMissing));
+    if (!needsLookup) return;
+
+    final Map<String, Fertilizer> byId = {};
     try {
-      final response = await http.post(
-        Uri.parse(_bookFertilizerUrl),
-        headers: {'Content-Type': 'application/json'},
-        body: jsonEncode({
-          'userId': userId,
-          'products': products,
-          'amount': amount,
-          'Payment_mode': 'cash on delivery',
-          'deliveryAddress': address,
-        }),
-      ).timeout(_kApiTimeout);
-      if (response.statusCode == 200) {
-        return jsonDecode(response.body) as Map<String, dynamic>;
-      } else {
-        throw Exception(
-            'Failed to book fertilizer order: ${response.statusCode}');
+      final catalogue = await fetchFertilizers();
+      for (final f in catalogue.results) {
+        if (f.productId.isNotEmpty) byId[f.productId] = f;
+        if (f.id.isNotEmpty) byId[f.id] = f;
       }
+    } catch (e) {
+      debugPrint('Order product lookup failed: $e');
+      return;
+    }
+
+    for (final order in orders) {
+      for (var i = 0; i < order.products.length; i++) {
+        final line = order.products[i];
+        final match = byId[line.id];
+        if (line.product.isMissing && match != null) {
+          order.products[i] =
+              line.withProduct(NestedProduct.fromFertilizer(match));
+        }
+      }
+    }
+  }
+
+  /// `fertilizer/book_fertilizer`. Each product line carries its own
+  /// unit price and seller store; the server totals the order.
+  ///
+  /// Returns a [BookFertilizerResult]; throws only on network errors.
+  Future<BookFertilizerResult> bookFertilizerOrder({
+    required String userId,
+    required List<CartItem> items,
+    required String deliveryAddress,
+    required String deliveryPincode,
+    required num discount,
+    String orderMode = 'Online',
+    String paymentMode = 'Cash',
+  }) async {
+    String num2s(num n) =>
+        n == n.roundToDouble() ? n.round().toString() : n.toString();
+    final body = {
+      'userId': userId,
+      'orderMode': orderMode,
+      'paymentMode': paymentMode,
+      'deliveryAddress': deliveryAddress,
+      'discount': num2s(discount),
+      'deliveryPincode': deliveryPincode,
+      'products': [
+        for (final item in items)
+          {
+            'id': item.productId,
+            'quantity': item.quantity,
+            'price': item.unitPrice == item.unitPrice.roundToDouble()
+                ? item.unitPrice.round()
+                : item.unitPrice,
+            'store_id': item.storeId,
+          },
+      ],
+    };
+
+    final http.Response response;
+    try {
+      response = await http
+          .post(
+            Uri.parse(_bookFertilizerUrl),
+            headers: {'Content-Type': 'application/json'},
+            body: jsonEncode(body),
+          )
+          .timeout(_kApiTimeout);
     } catch (e) {
       throw Exception('Error booking fertilizer order: $e');
     }
+    return BookFertilizerResult.fromResponse(
+        response.statusCode, response.body);
   }
 
   //Ratings

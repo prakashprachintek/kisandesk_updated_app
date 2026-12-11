@@ -1,12 +1,12 @@
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
-import 'package:get/get.dart';
 import 'package:http/http.dart' as http;
 import 'dart:convert';
 import 'package:url_launcher/url_launcher.dart';
 import '../services/user_session.dart';
 import '../services/api_config.dart';
 import 'order_detail_page.dart';
+import '../partner/partner_common.dart';
 import '../../src/shared/presentation/widgets/app_message_dialog.dart';
 
 class MyOrdersPage extends StatefulWidget {
@@ -77,6 +77,13 @@ class _MyOrdersPageState extends State<MyOrdersPage> {
     setState(() {
       _isLoading = true;
     });
+
+    // Farmer accounts book through app/request_machine_rental, so their
+    // orders come from the matching rental-requests endpoint.
+    if (UserSession.isFarmerCategory) {
+      await _fetchRentalRequests();
+      return;
+    }
 
     final url = Uri.parse("${KD.api}/app/get_machinary_orders");
 
@@ -169,6 +176,91 @@ class _MyOrdersPageState extends State<MyOrdersPage> {
       showAppMessageDialog(context,
           message: "${tr('Error_fetching_orders')}: $e", isError: true);
     }
+  }
+
+  /// `app/get_my_machine_rental_requests` — the farmer's own machine
+  /// rental requests, newest first.
+  Future<void> _fetchRentalRequests() async {
+    String? error;
+    try {
+      final response = await http
+          .post(
+            Uri.parse("${KD.api}/app/get_my_machine_rental_requests"),
+            headers: {"Content-Type": "application/json"},
+            body: jsonEncode({"userId": UserSession.userId, "status": ""}),
+          )
+          .timeout(const Duration(seconds: 20));
+
+      Map<String, dynamic>? json;
+      try {
+        json = (jsonDecode(response.body) as Map).cast<String, dynamic>();
+      } catch (_) {}
+
+      if (response.statusCode == 200 && json?['status'] == 'success') {
+        final results = (json?['results'] as List?) ?? const [];
+        final mapped = results
+            .whereType<Map>()
+            .map((e) => _rentalRequestToOrder(e.cast<String, dynamic>()))
+            .toList()
+          ..sort((a, b) =>
+              (b['createdAt'] as String).compareTo(a['createdAt'] as String));
+        orders = mapped;
+      } else {
+        error = json?['message']?.toString() ?? tr("Failed_to_fetch_orders");
+      }
+    } catch (_) {
+      error = tr('Please_check_your_internet_connection');
+    }
+
+    if (!mounted) return;
+    setState(() => _isLoading = false);
+    if (error != null) {
+      showAppMessageDialog(context, message: error, isError: true);
+    }
+  }
+
+  /// Maps a rental request onto the order map this page and
+  /// OrderDetailPage already use.
+  Map<String, dynamic> _rentalRequestToOrder(Map<String, dynamic> item) {
+    String text(Object? v) => (v ?? '').toString().trim();
+
+    // "Per Acre" → "acre", "Per Hour" → "hour".
+    final rateType = text(item['rate_type']);
+    final unit = rateType.toLowerCase().replaceFirst('per', '').trim();
+    final qtyRaw = item['work_in_quantity'];
+    final qtyNum = double.tryParse(text(qtyRaw));
+    final qty = qtyNum == null
+        ? text(qtyRaw)
+        : (qtyNum == qtyNum.roundToDouble()
+            ? qtyNum.round().toString()
+            : qtyNum.toString());
+    final createdAt = text(item['created_at']);
+
+    return {
+      "orderId": text(item['order_code']),
+      "machinery": text(item['machine_name']),
+      "workDate": text(item['work_date']),
+      "workType": text(item['work_type']),
+      "quantity": qty.isEmpty ? '' : (unit.isEmpty ? qty : '$qty $unit'),
+      "status": text(item['status']),
+      "booked": createdAt.split('T').first,
+      "description": text(item['description']),
+      "createdAt": createdAt,
+      "rawMongoId": text(item['_id']),
+      "ownerId": text(item['machine_owner_id']),
+      "operatorId": text(item['operator_id'] ?? item['assigned_operator_id']),
+      "operatorName": text(item['operator_name']),
+      "operatorPhone": text(item['operator_phone']),
+      "rawOrderId": text(item['order_code']),
+      "rawMachineryType": text(item['machine_name']),
+      "rawWorkType": text(item['work_type']),
+      "rate": item['rate_amount'],
+      "rateType": rateType,
+      "estimatedAmount": item['estimated_amount'],
+      // OrderDetailPage hides the old book_machinary Retry/Cancel actions
+      // for these.
+      "isRentalRequest": true,
+    };
   }
 
   // Phone call
@@ -285,6 +377,33 @@ class _MyOrdersPageState extends State<MyOrdersPage> {
                                         style: const TextStyle(
                                             color: Colors.black87),
                                       ),
+                                      if (order['isRentalRequest'] == true) ...[
+                                        const SizedBox(height: 4),
+                                        Text(
+                                          [
+                                            if ('${order['workDate']}'
+                                                .isNotEmpty)
+                                              "${tr('Work_Date')}: ${order['workDate']}",
+                                            if ('${order['quantity']}'
+                                                .isNotEmpty)
+                                              "${order['quantity']}",
+                                          ].join('  ·  '),
+                                          style: const TextStyle(
+                                              color: Colors.black54),
+                                        ),
+                                        if (parseAmount(
+                                                order['estimatedAmount']) >
+                                            0) ...[
+                                          const SizedBox(height: 4),
+                                          Text(
+                                            "${tr('Estimated_Amount')}: ${formatRupees(parseAmount(order['estimatedAmount']))}",
+                                            style: const TextStyle(
+                                              fontWeight: FontWeight.w600,
+                                              color: Color(0xFF1D6C5C),
+                                            ),
+                                          ),
+                                        ],
+                                      ],
                                     ],
                                   ),
                                 ),
